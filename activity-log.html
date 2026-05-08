@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Activity Log | College of Nursing Room Booking</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+	<script>
+        (function(){
+            var v = new Date().getTime();
+            ['css/styles.css'].forEach(function(f){
+                var link = document.createElement('link');
+                link.rel = 'stylesheet'; 
+                link.href = f + '?v=' + v;
+                document.head.appendChild(link);
+            });
+        })();
+		
+		
+    </script>
+</head>
+<body>
+    <div class="app-layout" id="appLayout">
+        <div id="sidebarContainer"></div>
+        <main class="main-content">
+            <div id="headerContainer"></div>
+            <div class="content-area">
+                <div class="filters-bar">
+                    <div class="search-box">
+                        <input type="text" class="form-control has-icon" id="logSearch" placeholder="Search activity...">
+                        <span class="input-icon">🔍</span>
+                    </div>
+                    <button class="filter-chip active" onclick="filterLog('all',this)">All</button>
+                    <button class="filter-chip" onclick="filterLog('create_booking',this)">Bookings</button>
+                    <button class="filter-chip" onclick="filterLog('cancel_booking',this)">Cancellations</button>
+                    <button class="filter-chip" onclick="filterLog('hospitality',this)">Hospitality</button>
+                    <button class="filter-chip" onclick="filterLog('user',this)">User Mgmt</button>
+                    <button class="btn btn-sm btn-secondary" onclick="exportLog()">Export</button>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title"><span class="card-icon">📝</span> Activity Log</h3>
+                        <span class="badge badge-info" id="logCount">0</span>
+                    </div>
+                    <div class="card-body" id="logContainer">
+                        <div style="text-align:center;padding:40px;"><div class="spinner"></div></div>
+                    </div>
+                </div>
+
+                <div style="text-align:center;margin-top:18px;" id="loadMoreContainer" class="d-none">
+                    <button class="btn btn-secondary" id="loadMoreBtn" onclick="loadMore()">Load More</button>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script>
+        let currentProfile=null, allLogs=[], logFilter='all', currentOffset=0, pageSize=50;
+
+        document.addEventListener('DOMContentLoaded',async()=>{
+            const r=await initProtectedPage('activity-log','Activity Log','Track all system activities');
+            if(!r)return;currentProfile=r.profile;
+            if(!requirePermission(currentProfile,'view_activity_log'))return;
+            // Hide Export button if user lacks export_data permission
+            if(!hasPermission(currentProfile,'export_data')){
+                var expBtn=document.querySelector('button[onclick="exportLog()"]');
+                if(expBtn)expBtn.style.display='none';
+            }
+            // Auto-cleanup logs older than 7 days (admin only)
+            if(currentProfile.role==='admin'){
+                getSupabase().rpc('cleanup_old_records').then(({data})=>{
+                    if(data?.logs_deleted>0) console.log('Auto-cleaned '+data.logs_deleted+' old log entries');
+                    if(data?.notifications_deleted>0) console.log('Auto-cleaned '+data.notifications_deleted+' old notifications');
+                }).catch(()=>{});
+            }
+            await loadLogs();
+            document.getElementById('logSearch').addEventListener('input',Utils.debounce(renderLogs,300));
+        });
+
+        async function loadLogs(){
+            Loading.show('Loading activity log...');
+            const{data,error}=await getSupabase().rpc('get_activity_log',{p_limit:pageSize,p_offset:0});
+            Loading.hide();
+            if(error){console.error('Log error:',error);Toast.error('Error','Failed to load: '+error.message);return;}
+            allLogs=data||[];currentOffset=allLogs.length;
+            renderLogs();
+            document.getElementById('loadMoreContainer').classList.toggle('d-none',allLogs.length<pageSize);
+        }
+
+        async function loadMore(){
+            const btn=document.getElementById('loadMoreBtn');Loading.buttonStart(btn,'Loading...');
+            const{data}=await getSupabase().rpc('get_activity_log',{p_limit:pageSize,p_offset:currentOffset});
+            Loading.buttonStop(btn);
+            if(data&&data.length){allLogs=[...allLogs,...data];currentOffset+=data.length;renderLogs();}
+            if(!data||data.length<pageSize)document.getElementById('loadMoreContainer').classList.add('d-none');
+        }
+
+        function filterLog(f,btn){
+            logFilter=f;
+            document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+            if(btn)btn.classList.add('active');
+            renderLogs();
+        }
+
+        function getActionInfo(action){
+            const map={
+                'create_booking':{icon:'📅',label:'Booking Created',color:'#10B981',bg:'#D1FAE5'},
+                'create_recurring_booking':{icon:'🔄',label:'Recurring Booking',color:'#8B5CF6',bg:'#F3E8FF'},
+                'cancel_booking':{icon:'❌',label:'Booking Cancelled',color:'#EF4444',bg:'#FEE2E2'},
+                'extend_booking':{icon:'⏰',label:'Booking Extended',color:'#3B82F6',bg:'#DBEAFE'},
+                'hospitality_approved':{icon:'✅',label:'Hospitality Approved',color:'#059669',bg:'#D1FAE5'},
+                'hospitality_rejected':{icon:'🚫',label:'Hospitality Rejected',color:'#DC2626',bg:'#FEE2E2'},
+                'hospitality_delivered':{icon:'🎉',label:'Hospitality Delivered',color:'#2563EB',bg:'#DBEAFE'},
+                'update_role':{icon:'🔑',label:'Role Updated',color:'#F59E0B',bg:'#FEF3C7'},
+                'enable_user':{icon:'✅',label:'User Enabled',color:'#10B981',bg:'#D1FAE5'},
+                'disable_user':{icon:'🔒',label:'User Disabled',color:'#EF4444',bg:'#FEE2E2'},
+                'delete_user':{icon:'🗑️',label:'User Deleted',color:'#EF4444',bg:'#FEE2E2'},
+            };
+            return map[action]||{icon:'📋',label:action,color:'#6B7280',bg:'#F3F4F6'};
+        }
+
+        function renderLogs(){
+            const search=document.getElementById('logSearch').value.toLowerCase();
+            let filtered=[...allLogs];
+            
+            if(logFilter!=='all'){
+                if(logFilter==='hospitality'){
+                    filtered=filtered.filter(l=>l.action.includes('hospitality'));
+                } else if(logFilter==='user'){
+                    filtered=filtered.filter(l=>['update_role','enable_user','disable_user','delete_user'].includes(l.action));
+                } else {
+                    filtered=filtered.filter(l=>l.action.includes(logFilter));
+                }
+            }
+            
+            if(search){
+                filtered=filtered.filter(l=>
+                    (l.action||'').toLowerCase().includes(search)||
+                    (l.user_name||'').toLowerCase().includes(search)||
+                    (l.user_email||'').toLowerCase().includes(search)||
+                    JSON.stringify(l.details||{}).toLowerCase().includes(search)
+                );
+            }
+            
+            document.getElementById('logCount').textContent=`${filtered.length} activities`;
+            const c=document.getElementById('logContainer');
+            
+            if(!filtered.length){
+                c.innerHTML='<div class="empty-state" style="padding:40px;"><div class="empty-state-icon">📝</div><h4>No activities found</h4><p>Try changing your filter or search</p></div>';
+                return;
+            }
+
+            c.innerHTML=filtered.map(log=>{
+                const info=getActionInfo(log.action);
+                const details=log.details||{};
+                let detailsHtml='';
+                
+                if(details.title) detailsHtml+=`<span class="badge badge-secondary" style="margin-right:4px;">📌 ${Utils.escapeHtml(details.title)}</span>`;
+                if(details.room) detailsHtml+=`<span class="badge badge-secondary" style="margin-right:4px;">🏢 ${Utils.escapeHtml(details.room)}</span>`;
+                if(details.date) detailsHtml+=`<span class="badge badge-secondary" style="margin-right:4px;">📅 ${Utils.formatDateShort(details.date)}</span>`;
+                if(details.reason) detailsHtml+=`<span class="badge badge-danger" style="margin-right:4px;">Reason: ${Utils.escapeHtml(Utils.truncate(details.reason,40))}</span>`;
+                if(details.new_role) detailsHtml+=`<span class="badge badge-primary" style="margin-right:4px;">→ ${details.new_role}</span>`;
+                if(details.user) detailsHtml+=`<span class="badge badge-secondary" style="margin-right:4px;">👤 ${Utils.escapeHtml(details.user)}</span>`;
+                if(details.recurrence) detailsHtml+=`<span class="badge badge-primary" style="margin-right:4px;">🔄 ${details.recurrence}</span>`;
+                if(details.created_count) detailsHtml+=`<span class="badge badge-success" style="margin-right:4px;">${details.created_count} created</span>`;
+                if(details.status) detailsHtml+=`<span class="badge badge-info" style="margin-right:4px;">${details.status}</span>`;
+                if(details.old_end&&details.new_end) detailsHtml+=`<span class="badge badge-info" style="margin-right:4px;">⏰ ${details.old_end} → ${details.new_end}</span>`;
+                
+                return`<div class="booking-detail-row stagger-item" style="padding:14px 0;">
+                    <div style="width:42px;height:42px;border-radius:var(--radius-md);background:${info.bg};color:${info.color};display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;">${info.icon}</div>
+                    <div style="flex:1;min-width:0;">
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <span style="font-size:.88rem;font-weight:700;color:${info.color};">${info.label}</span>
+                            <span style="font-size:.72rem;color:var(--text-muted);">•</span>
+                            <span style="font-size:.78rem;color:var(--text-secondary);">${Utils.escapeHtml(log.user_name||'System')}</span>
+                            ${log.user_role?Utils.getRoleBadge(log.user_role):''}
+                        </div>
+                        <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;">${detailsHtml||'<span class="fs-xs text-muted">No additional details</span>'}</div>
+                        <div style="font-size:.72rem;color:var(--text-muted);margin-top:4px;">
+                            ${Utils.formatRelativeTime(log.created_at)} • ${new Date(log.created_at).toLocaleString('en-US',{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function exportLog(){
+            if(!allLogs.length){Toast.warning('Empty','No data to export');return;}
+            Utils.exportToCSV(allLogs.map(l=>({
+                Date: new Date(l.created_at).toLocaleString(),
+                Action: l.action,
+                User: l.user_name||'',
+                Email: l.user_email||'',
+                Role: l.user_role||'',
+                Details: JSON.stringify(l.details||{})
+            })),'activity-log.csv');
+            Toast.success('Exported','Activity log downloaded');
+        }
+    </script>
+</body>
+</html>

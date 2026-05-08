@@ -1,0 +1,314 @@
+<!-- index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>College of Nursing Room Booking System</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="icon" href="https://www.squ.edu.om/Portals/24/SRC/nur_logo.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+	<script>
+        (function(){
+            var v = new Date().getTime();
+            ['css/styles.css'].forEach(function(f){
+                var link = document.createElement('link');
+                link.rel = 'stylesheet'; 
+                link.href = f + '?v=' + v;
+                document.head.appendChild(link);
+            });
+        })();
+		
+		
+    </script>
+    <style>
+        .landing-logo-bar {
+            position:fixed;top:0;left:0;right:0;z-index:100;
+            display:flex;align-items:center;justify-content:space-between;
+            padding:14px 32px;
+            background:rgba(15,23,42,.85);backdrop-filter:blur(16px);
+            border-bottom:1px solid rgba(255,255,255,.06);
+            transition:all .3s;
+        }
+        .landing-logo-bar.scrolled { background:rgba(15,23,42,.95);box-shadow:0 4px 20px rgba(0,0,0,.3); }
+        .logo-group { display:flex;align-items:center;gap:14px; }
+        .logo-img-wrapper {
+            height:44px;padding:4px 12px;background:rgba(255,255,255,.95);border-radius:10px;
+            display:flex;align-items:center;justify-content:center;
+            box-shadow:0 2px 10px rgba(0,0,0,.15);
+        }
+        .logo-img-wrapper img { height:100%;width:auto;max-width:160px;object-fit:contain; }
+        .logo-text-group h2 { font-size:.95rem;font-weight:700;color:#fff;line-height:1.2;margin:0; }
+        .logo-text-group span { font-size:.7rem;color:rgba(255,255,255,.5); }
+        .nav-actions { display:flex;gap:10px;align-items:center; }
+        .nav-actions .btn { font-size:.82rem;padding:8px 20px; }
+
+        .hero-main { padding:120px 40px 60px;text-align:center;position:relative;z-index:1; }
+        .hero-main h1 { font-size:3.2rem;font-weight:900;color:#fff;margin-bottom:16px;line-height:1.1; }
+        .hero-main h1 .gradient-text { background:linear-gradient(135deg,#A78BFA,#60A5FA,#34D399);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text; }
+        .hero-main p.subtitle { font-size:1.15rem;color:rgba(255,255,255,.6);max-width:680px;margin:0 auto 32px;line-height:1.8; }
+        .hero-cta { display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-bottom:48px; }
+
+        .live-feed-section { max-width:1100px;margin:0 auto;padding:0 40px 60px;position:relative;z-index:1; }
+        .live-feed-header { display:flex;align-items:center;justify-content:space-between;margin-bottom:20px; }
+        .live-feed-header h2 { font-size:1.3rem;font-weight:700;color:#fff;display:flex;align-items:center;gap:10px; }
+        .live-dot { width:10px;height:10px;border-radius:50%;background:#10B981;animation:livePulse 2s infinite; }
+        @keyframes livePulse { 0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,.5);}50%{box-shadow:0 0 0 8px rgba(16,185,129,0);} }
+        .live-feed-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px; }
+        .live-card {
+            background:rgba(255,255,255,.06);backdrop-filter:blur(12px);
+            border:1px solid rgba(255,255,255,.08);border-radius:16px;
+            padding:20px;transition:all .3s;
+        }
+        .live-card:hover { background:rgba(255,255,255,.1);transform:translateY(-3px);box-shadow:0 8px 30px rgba(0,0,0,.2); }
+        .live-card .card-top { display:flex;align-items:center;gap:10px;margin-bottom:12px; }
+        .live-card .room-dot { width:8px;height:8px;border-radius:50%;flex-shrink:0; }
+        .live-card .card-title { font-size:.92rem;font-weight:700;color:#fff;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+        .live-card .card-time { font-size:.78rem;font-weight:600;color:rgba(255,255,255,.5); }
+        .live-card .card-meta { font-size:.78rem;color:rgba(255,255,255,.45);display:flex;gap:12px;flex-wrap:wrap; }
+        .live-card.is-live { border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.08); }
+        .live-card.is-live .live-badge { display:inline-flex;align-items:center;gap:4px;background:rgba(16,185,129,.2);color:#34D399;padding:3px 10px;border-radius:20px;font-size:.7rem;font-weight:700; }
+
+        .stats-row { display:grid;grid-template-columns:repeat(4,1fr);gap:16px;max-width:800px;margin:0 auto 50px; }
+        .stat-item { text-align:center;background:rgba(255,255,255,.06);border-radius:14px;padding:20px 12px;backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.06); }
+        .stat-item .stat-num { font-size:2rem;font-weight:800;color:#fff;line-height:1; }
+        .stat-item .stat-lbl { font-size:.72rem;color:rgba(255,255,255,.45);margin-top:4px; }
+
+        .features-section { max-width:1100px;margin:0 auto;padding:0 40px 80px;position:relative;z-index:1; }
+        .features-section h2 { text-align:center;font-size:1.5rem;color:#fff;margin-bottom:8px; }
+        .features-section p.section-sub { text-align:center;color:rgba(255,255,255,.5);font-size:.9rem;margin-bottom:40px; }
+        .features-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:20px; }
+        .feature-card {
+            background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);
+            border-radius:16px;padding:28px 22px;text-align:center;
+            transition:all .3s;
+        }
+        .feature-card:hover { background:rgba(255,255,255,.08);transform:translateY(-6px);box-shadow:0 12px 40px rgba(0,0,0,.2); }
+        .feature-icon { width:56px;height:56px;margin:0 auto 14px;background:var(--primary-gradient);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:1.4rem; }
+        .feature-card h3 { color:#fff;font-size:.95rem;margin-bottom:6px; }
+        .feature-card p { color:rgba(255,255,255,.5);font-size:.82rem;line-height:1.5; }
+
+        .landing-footer { background:rgba(0,0,0,.3);padding:28px;text-align:center;border-top:1px solid rgba(255,255,255,.04);position:relative;z-index:1; }
+        .landing-footer p { color:rgba(255,255,255,.4);font-size:.8rem; }
+        .landing-footer a { color:var(--primary-light);font-weight:600; }
+
+        @media(max-width:768px){
+            .landing-logo-bar{padding:10px 16px;}
+            .logo-img-wrapper{height:36px;padding:3px 8px;}
+            .hero-main{padding:100px 20px 40px;}
+            .hero-main h1{font-size:2rem;}
+            .stats-row{grid-template-columns:repeat(2,1fr);}
+            .live-feed-section,.features-section{padding-left:16px;padding-right:16px;}
+            .features-grid{grid-template-columns:1fr;}
+            .live-feed-grid{grid-template-columns:1fr;}
+            .nav-actions .btn-ghost-nav{display:none;}
+        }
+    </style>
+</head>
+<body>
+    <section class="landing-hero" style="min-height:auto;">
+        <div class="hero-bg-pattern"></div>
+        <div class="auth-bg-shapes"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+
+        <!-- Top Navigation Bar -->
+        <div class="landing-logo-bar" id="logoBar">
+            <div class="logo-group">
+                <div class="logo-img-wrapper">
+                    <img src="https://www.squ.edu.om/Portals/24/SRC/nur_logo.png" alt="College of Nursing SQU"
+                         onerror="this.parentElement.innerHTML='<span style=\'font-size:1.2rem\'>🏥</span><span style=\'font-weight:700;color:#064e3b;font-size:.85rem;margin-left:4px\'>CON</span>'">
+                </div>
+                <div class="logo-text-group">
+                    <h2>Room Booking System</h2>
+                    <span>Sultan Qaboos University</span>
+                </div>
+            </div>
+            <div class="nav-actions">
+                <a href="calendar.html" class="btn btn-ghost-nav" style="color:rgba(255,255,255,.6);background:transparent;border:1px solid rgba(255,255,255,.15);font-size:.8rem;padding:7px 16px;">📅 Calendar</a>
+                <a href="login.html" class="btn btn-primary" style="font-size:.82rem;padding:8px 22px;">Sign In</a>
+                <a href="register.html" class="btn" style="background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);font-size:.82rem;padding:8px 22px;">Register</a>
+            </div>
+        </div>
+
+        <!-- Hero -->
+        <div class="hero-main">
+            <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);padding:6px 18px;border-radius:30px;margin-bottom:20px;font-size:.82rem;color:rgba(255,255,255,.6);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.06);">
+                ⚡ Smart &bull; Fast &bull; Professional
+            </div>
+            <h1>Smart <span class="gradient-text">Meeting Room</span><br>Booking System</h1>
+            <p class="subtitle">Book meeting rooms at the College of Nursing with ease. Real-time availability, smart scheduling, recurring bookings, hospitality services, and professional email notifications.</p>
+            <div class="hero-cta">
+                <a href="login.html" class="btn btn-primary btn-xl">Sign In →</a>
+                <a href="register.html" class="btn btn-xl" style="background:rgba(255,255,255,.1);color:#fff;border:2px solid rgba(255,255,255,.2);backdrop-filter:blur(8px);">Create Account</a>
+            </div>
+
+            <!-- Live Stats -->
+            <div class="stats-row" id="liveStats">
+                <div class="stat-item stagger-item">
+                    <div class="stat-num" id="statRooms">—</div>
+                    <div class="stat-lbl">Available Rooms</div>
+                </div>
+                <div class="stat-item stagger-item">
+                    <div class="stat-num" id="statToday">—</div>
+                    <div class="stat-lbl">Today's Bookings</div>
+                </div>
+                <div class="stat-item stagger-item">
+                    <div class="stat-num" id="statWeek">—</div>
+                    <div class="stat-lbl">This Week</div>
+                </div>
+                <div class="stat-item stagger-item">
+                    <div class="stat-num" id="statUsers">—</div>
+                    <div class="stat-lbl">Active Users</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Live Bookings Feed -->
+        <div class="live-feed-section">
+            <div class="live-feed-header">
+                <h2><span class="live-dot"></span> Today's Bookings — Live</h2>
+                <a href="calendar.html" style="color:rgba(255,255,255,.5);font-size:.82rem;">View Calendar →</a>
+            </div>
+            <div class="live-feed-grid" id="liveFeed">
+                <div style="grid-column:1/-1;text-align:center;padding:40px;color:rgba(255,255,255,.4);">
+                    <div class="spinner" style="margin:0 auto 12px;border-top-color:rgba(255,255,255,.3);border-color:rgba(255,255,255,.1);"></div>
+                    Loading today's bookings...
+                </div>
+            </div>
+        </div>
+
+        <!-- Features -->
+        <div class="features-section">
+            <h2>Everything You Need</h2>
+            <p class="section-sub">Powerful features for efficient room management</p>
+            <div class="features-grid">
+                <div class="feature-card stagger-item">
+                    <div class="feature-icon">⚡</div>
+                    <h3>Smart Booking</h3>
+                    <p>Find available rooms instantly with real-time availability and conflict prevention</p>
+                </div>
+                <div class="feature-card stagger-item">
+                    <div class="feature-icon">🔄</div>
+                    <h3>Recurring Bookings</h3>
+                    <p>Set up daily, weekly, biweekly, or monthly recurring meetings easily</p>
+                </div>
+                <div class="feature-card stagger-item">
+                    <div class="feature-icon">📈</div>
+                    <h3>Smart Analytics</h3>
+                    <p>Intelligent reports and data analysis for bookings and usage patterns</p>
+                </div>
+                <div class="feature-card stagger-item">
+                    <div class="feature-icon">☕</div>
+                    <h3>Hospitality Service</h3>
+                    <p>Request catering with full tracking, approval workflow, and notifications</p>
+                </div>
+                <div class="feature-card stagger-item">
+                    <div class="feature-icon">📧</div>
+                    <h3>Professional Emails</h3>
+                    <p>Beautiful confirmation, invitation, and cancellation emails with Calendar integration</p>
+                </div>
+                <div class="feature-card stagger-item">
+                    <div class="feature-icon">📱</div>
+                    <h3>Mobile Friendly</h3>
+                    <p>Fully responsive design that works perfectly on any device</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="landing-footer">
+            <p>Designed &amp; Developed by <a href="#">Hisham Al Haimli</a> &copy; <span id="yr"></span> College of Nursing - Sultan Qaboos University. All rights reserved.</p>
+        </div>
+    </section>
+
+    <script>
+        document.getElementById('yr').textContent = new Date().getFullYear();
+
+        // Scroll effect on nav bar
+        window.addEventListener('scroll', function() {
+            var bar = document.getElementById('logoBar');
+            if (bar) bar.classList.toggle('scrolled', window.scrollY > 40);
+        });
+
+        (async () => {
+            const sb = initSupabase(); if (!sb) return;
+            const { data: { session } } = await sb.auth.getSession();
+            if (session) { window.location.href = 'dashboard.html'; return; }
+
+            // Load stats
+            try {
+                const { data } = await sb.rpc('get_dashboard_stats');
+                if (data) {
+                    document.getElementById('statRooms').textContent = data.total_rooms || 0;
+                    document.getElementById('statToday').textContent = data.today_bookings || 0;
+                    document.getElementById('statWeek').textContent = data.week_bookings || 0;
+                    document.getElementById('statUsers').textContent = data.total_users || 0;
+                }
+            } catch (e) { console.log('Stats not available for public'); }
+
+            // Load live bookings feed
+            try {
+                const { data: todayBookings } = await sb.rpc('get_today_bookings');
+                const feed = document.getElementById('liveFeed');
+                // Filter out cancelled & rejected as a client-side safety net
+                // (server-side get_today_bookings already excludes them, but guard here too)
+                var liveBookings = (todayBookings || []).filter(function(b) {
+                    return b.status !== 'cancelled' && b.status !== 'rejected';
+                });
+                if (!liveBookings.length) {
+                    feed.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:50px;color:rgba(255,255,255,.4);">' +
+                        '<div style="font-size:2.5rem;margin-bottom:12px;">📅</div>' +
+                        '<p style="font-size:.95rem;">No bookings today</p>' +
+                        '<p style="font-size:.8rem;margin-top:4px;">Be the first to book a room!</p></div>';
+                    return;
+                }
+
+                var nowMins = new Date().getHours() * 60 + new Date().getMinutes();
+                feed.innerHTML = liveBookings.map(function(b) {
+                    var s = b.start_time || '00:00', e = b.end_time || '00:00';
+                    var sM = parseInt(s.split(':')[0]) * 60 + parseInt(s.split(':')[1]);
+                    var eM = parseInt(e.split(':')[0]) * 60 + parseInt(e.split(':')[1]);
+                    var isLive = nowMins >= sM && nowMins < eM;
+                    var isPast = nowMins >= eM;
+
+                    return '<div class="live-card stagger-item ' + (isLive ? 'is-live' : '') + '" style="' + (isPast ? 'opacity:.5;' : '') + '">' +
+                        '<div class="card-top">' +
+                            '<span class="room-dot" style="background:' + (b.room_color || '#6366F1') + ';"></span>' +
+                            '<span class="card-title">' + Utils.escapeHtml(b.title) + '</span>' +
+                            (isLive ? '<span class="live-badge"><span class="live-dot" style="width:6px;height:6px;"></span> LIVE</span>' : '') +
+                        '</div>' +
+                        '<div class="card-time" style="margin-bottom:8px;">' + Utils.formatTime(s) + ' — ' + Utils.formatTime(e) + '</div>' +
+                        '<div class="card-meta">' +
+                            '<span>🏢 ' + Utils.escapeHtml(b.room_name || '') + '</span>' +
+                            '<span>👤 ' + Utils.escapeHtml(b.booker_name || '') + '</span>' +
+                            (b.hospitality_requested ? '<span>☕ Hospitality</span>' : '') +
+                        '</div>' +
+                    '</div>';
+                }).join('');
+            } catch (e) { 
+                console.log('Live feed not available');
+                document.getElementById('liveFeed').innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px;color:rgba(255,255,255,.35);">Unable to load live bookings</div>';
+            }
+
+            // Auto-refresh live feed every 30 seconds
+            setInterval(async function() {
+                try {
+                    const { data: refreshData } = await sb.rpc('get_today_bookings');
+                    if (refreshData && refreshData.length > 0) {
+                        // Re-render (simplified - reuse same logic)
+                        var nowMins2 = new Date().getHours() * 60 + new Date().getMinutes();
+                        var liveCount = 0;
+                        refreshData.forEach(function(b) {
+                            var s = b.start_time || '00:00', e = b.end_time || '00:00';
+                            var sM = parseInt(s.split(':')[0]) * 60 + parseInt(s.split(':')[1]);
+                            var eM = parseInt(e.split(':')[0]) * 60 + parseInt(e.split(':')[1]);
+                            if (nowMins2 >= sM && nowMins2 < eM) liveCount++;
+                        });
+                    }
+                } catch(e) {}
+            }, 30000);
+        })();
+    </script>
+</body>
+</html>

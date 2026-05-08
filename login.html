@@ -1,0 +1,178 @@
+<!-- login.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign In | College of Nursing Room Booking</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="icon" href="https://www.squ.edu.om/Portals/24/SRC/nur_logo.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+	<script>
+        (function(){
+            var v = new Date().getTime();
+            ['css/styles.css'].forEach(function(f){
+                var link = document.createElement('link');
+                link.rel = 'stylesheet'; 
+                link.href = f + '?v=' + v;
+                document.head.appendChild(link);
+            });
+        })();
+		
+		
+    </script>
+    <style>
+        .auth-logo-banner {
+            background: linear-gradient(135deg, #6C5CE7 0%, #A29BFE 50%, #74B9FF 100%);
+            border-radius: 18px;
+            padding: 18px 32px;
+            margin: 0 auto 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            box-shadow: 0 6px 24px rgba(108,92,231,.3), inset 0 1px 0 rgba(255,255,255,.1);
+            max-width: 340px;
+            position: relative;
+            overflow: hidden;
+        }
+        .auth-logo-banner::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,.06) 0%, transparent 60%);
+            pointer-events: none;
+        }
+        .auth-logo-banner img {
+            height: 52px;
+            max-width: 190px;
+            object-fit: contain;
+            filter: brightness(1.05) drop-shadow(0 2px 6px rgba(0,0,0,.3));
+            position: relative;
+            z-index: 1;
+        }
+        .auth-logo-banner .logo-divider {
+            width: 1.5px;
+            height: 40px;
+            background: linear-gradient(180deg, transparent, rgba(255,255,255,.25), transparent);
+            flex-shrink: 0;
+            position: relative;
+            z-index: 1;
+        }
+        .auth-logo-banner .logo-label {
+            color: rgba(167,243,208,.95);
+            font-size: .74rem;
+            font-weight: 700;
+            letter-spacing: .6px;
+            text-transform: uppercase;
+            line-height: 1.5;
+            white-space: nowrap;
+            position: relative;
+            z-index: 1;
+            text-shadow: 0 1px 2px rgba(0,0,0,.2);
+        }
+        .auth-card {
+            animation: cardEntry .7s cubic-bezier(.34,1.56,.64,1);
+        }
+        .login-welcome-icon {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 16px;
+            background: linear-gradient(135deg, #6C5CE7, #A29BFE);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            box-shadow: 0 4px 16px rgba(108,92,231,.3);
+        }
+        .auth-logo h1 {
+            font-size: 1.4rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #6C5CE7, #A29BFE);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 4px;
+        }
+        .auth-logo p {
+            color: var(--text-secondary);
+            font-size: .86rem;
+        }
+        .login-features {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 16px;
+            flex-wrap: wrap;
+        }
+        .login-feature-chip {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            background: var(--gray-50);
+            border: 1px solid var(--border-light);
+            border-radius: 20px;
+            font-size: .7rem;
+            color: var(--text-secondary);
+        }
+    </style>
+</head>
+<body>
+    <div class="auth-page">
+        <div class="auth-bg-shapes"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="auth-container">
+            <div class="auth-card">
+                <div class="auth-logo">
+                    <div class="auth-logo-banner">
+                        <img src="https://www.squ.edu.om/Portals/24/SRC/nur_logo.png" alt="College of Nursing SQU"
+                             onerror="this.parentElement.innerHTML='<span style=\'font-size:2rem\'>🏥</span><div class=\'logo-divider\'></div><div class=\'logo-label\'>College of<br>Nursing</div>'">
+                        <div class="logo-divider"></div>
+                        <div class="logo-label">Room<br>Booking</div>
+                    </div>
+                    <div class="login-welcome-icon">👋</div>
+                    <h1>Welcome Back</h1>
+                    <p>Sign in to manage your room bookings</p>
+                </div>
+                <form id="loginForm" autocomplete="on">
+                    <div class="form-group">
+                        <label class="form-label">University Email <span class="required">*</span></label>
+                        <div class="input-wrapper">
+                            <input type="email" class="form-control has-icon" id="loginEmail" placeholder="example@squ.edu.om" autocomplete="email" required>
+                            <span class="input-icon">✉</span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" style="display:flex;justify-content:space-between;align-items:center;">
+                            <span>Password <span class="required">*</span></span>
+                            <a href="#" id="forgotPasswordLink" style="font-size:.78rem;font-weight:500;">Forgot password?</a>
+                        </label>
+                        <div class="input-wrapper">
+                            <input type="password" class="form-control has-icon has-icon-right" id="loginPassword" placeholder="Enter your password" autocomplete="current-password" minlength="6" required>
+                            <span class="input-icon">🔒</span>
+                            <button type="button" class="password-toggle" onclick="togglePassword('loginPassword')">Show</button>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-block btn-lg" style="margin-top:10px;background:linear-gradient(135deg,#6C5CE7,#A29BFE);color:#fff;box-shadow:0 4px 16px rgba(108,92,231,.35);">Sign In →</button>
+                </form>
+                <div class="login-features">
+                    <span class="login-feature-chip">⚡ Real-time</span>
+                    <span class="login-feature-chip">📅 Calendar</span>
+                    <span class="login-feature-chip">☕ Hospitality</span>
+                    <span class="login-feature-chip">📧 Notifications</span>
+                </div>
+                <div class="auth-divider">or</div>
+                <div class="auth-footer-text">Don't have an account? <a href="register.html" style="color:#A29BFE;font-weight:700;">Create Account</a></div>
+                <div style="text-align:center;margin-top:14px;"><a href="index.html" style="font-size:.82rem;color:var(--text-muted);">← Back to Home</a></div>
+            </div>
+            <div style="text-align:center;margin-top:18px;"><p style="color:rgba(255,255,255,0.4);font-size:.75rem;">Designed by Hisham Al Haimli</p></div>
+        </div>
+    </div>
+</body>
+</html>

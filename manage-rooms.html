@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Rooms | College of Nursing Room Booking</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+	<script>
+        (function(){
+            var v = new Date().getTime();
+            ['css/styles.css'].forEach(function(f){
+                var link = document.createElement('link');
+                link.rel = 'stylesheet'; 
+                link.href = f + '?v=' + v;
+                document.head.appendChild(link);
+            });
+        })();
+		
+		
+    </script>
+</head>
+<body>
+    <div class="app-layout" id="appLayout">
+        <div id="sidebarContainer"></div>
+        <main class="main-content">
+            <div id="headerContainer"></div>
+            <div class="content-area">
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title"><span class="card-icon">&#127970;</span> Manage Rooms</h3><button class="btn btn-primary btn-sm" onclick="openRoomModal()">+ Add Room</button></div>
+                    <div class="card-body" id="roomsContainer"><div class="skeleton skeleton-card"></div></div>
+                </div>
+            </div>
+        </main>
+    </div>
+    <div class="modal-overlay" id="roomModal">
+        <div class="modal modal-lg">
+            <div class="modal-header"><h3 class="modal-title" id="roomModalTitle">Add Room</h3><button class="modal-close" onclick="Modal.hide('roomModal')">&times;</button></div>
+            <div class="modal-body">
+                <form id="roomForm">
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                        <div class="form-group"><label class="form-label">Room Name <span class="required">*</span></label><input type="text" class="form-control" id="roomName" required></div>
+                        <div class="form-group"><label class="form-label">Location <span class="required">*</span></label><input type="text" class="form-control" id="roomLocation" required></div>
+                        <div class="form-group"><label class="form-label">Building</label><input type="text" class="form-control" id="roomBuilding"></div>
+                        <div class="form-group"><label class="form-label">Floor</label><input type="text" class="form-control" id="roomFloor"></div>
+                        <div class="form-group"><label class="form-label">Capacity <span class="required">*</span></label><input type="number" class="form-control" id="roomCapacity" min="1" value="10" required></div>
+                        <div class="form-group"><label class="form-label">Color</label><input type="color" class="form-control" id="roomColor" value="#6366F1" style="height:42px;"></div>
+                    </div>
+                    <div class="form-group"><label class="form-label">Image URL</label><input type="url" class="form-control" id="roomImageUrl" placeholder="https://example.com/room-image.jpg">
+                        <span class="form-hint">Enter a direct link to the room image</span></div>
+                    <div class="form-group"><label class="form-label">Description</label><textarea class="form-control" id="roomDesc" rows="2"></textarea></div>
+                    <div class="form-group">
+                        <label class="form-check"><input type="checkbox" class="form-check-input" id="roomHospitality"><span style="font-weight:600;">&#9749; Enable Hospitality Service for this room</span></label>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-check"><input type="checkbox" class="form-check-input" id="roomRequiresApproval"><span style="font-weight:600;">⏳ Require admin approval for bookings</span></label>
+                        <span class="form-hint" style="display:block;margin-top:4px;color:var(--text-muted);">When enabled, bookings for this room start as <strong>Pending</strong> and require admin/manager approval before being confirmed. Existing rooms keep auto-approval by default.</span>
+                    </div>
+                    <input type="hidden" id="roomEditId">
+                </form>
+            </div>
+            <div class="modal-footer"><button class="btn btn-secondary" onclick="Modal.hide('roomModal')">Cancel</button><button class="btn btn-primary" id="saveRoomBtn" onclick="saveRoom()">Save Room</button></div>
+        </div>
+    </div>
+    <script>
+        let currentProfile=null;
+        document.addEventListener('DOMContentLoaded',async()=>{
+            const r=await initProtectedPage('manage-rooms','Manage Rooms','Add, edit and manage meeting rooms');
+            if(!r)return;currentProfile=r.profile;if(!requirePermission(currentProfile,'manage_rooms'))return;await loadRooms();
+        });
+        async function loadRooms(){
+            const{data}=await getSupabase().from('rooms').select('*').order('created_at',{ascending:false});
+            const c=document.getElementById('roomsContainer');
+            if(!data?.length){c.innerHTML='<div class="empty-state"><div class="empty-state-icon">&#127970;</div><h4>No rooms yet</h4><p>Add your first room using the button above</p></div>';return;}
+            c.innerHTML=`<div class="rooms-grid">${data.map(r=>`
+                <div class="room-card stagger-item">
+                    <div class="room-card-image" style="height:120px;">
+                        ${r.image_url?`<img src="${r.image_url}" alt="${Utils.escapeHtml(r.name)}">`:`<div class="room-card-placeholder" style="background:${r.color||'#6366F1'};">&#127970;</div>`}
+                        <div class="room-card-status ${r.is_active?'available':'occupied'}">${r.is_active?'Active':'Disabled'}</div>
+                    </div>
+                    <div class="room-card-body">
+                        <div class="room-card-name">${Utils.escapeHtml(r.name)}</div>
+                        <div class="room-card-location">&#128205; ${Utils.escapeHtml(r.location||'')}</div>
+                        <div class="room-card-details">
+                            <span class="room-detail-item">&#128101; ${r.capacity}</span>
+                            ${r.building?`<span class="room-detail-item">&#127959; ${Utils.escapeHtml(r.building)}</span>`:''}
+                            ${r.hospitality_enabled?`<span class="room-detail-item" style="color:var(--warning);">&#9749; Hospitality</span>`:''}
+                            ${r.requires_approval?`<span class="room-detail-item" style="color:var(--info);">⏳ Needs Approval</span>`:''}
+                        </div>
+                        <div class="room-card-actions">
+                            <button class="btn btn-sm btn-secondary flex-1" onclick='editRoom(${JSON.stringify(r).replace(/'/g,"&#39;")})'>Edit</button>
+                            <button class="btn btn-sm ${r.is_active?'btn-outline-danger':'btn-success'}" onclick="toggleRoom('${r.id}',${r.is_active})">${r.is_active?'Disable':'Enable'}</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteRoom('${r.id}','${Utils.escapeHtml(r.name)}')">Delete</button>
+                        </div>
+                    </div>
+                </div>`).join('')}</div>`;
+        }
+        function openRoomModal(){document.getElementById('roomForm').reset();document.getElementById('roomEditId').value='';document.getElementById('roomModalTitle').textContent='Add Room';Modal.show('roomModal');}
+        function editRoom(room){
+            document.getElementById('roomEditId').value=room.id;document.getElementById('roomName').value=room.name;
+            document.getElementById('roomLocation').value=room.location||'';document.getElementById('roomBuilding').value=room.building||'';
+            document.getElementById('roomFloor').value=room.floor_number||'';document.getElementById('roomCapacity').value=room.capacity;
+            document.getElementById('roomColor').value=room.color||'#6366F1';document.getElementById('roomDesc').value=room.description||'';
+            document.getElementById('roomImageUrl').value=room.image_url||'';document.getElementById('roomHospitality').checked=room.hospitality_enabled||false;
+            document.getElementById('roomRequiresApproval').checked=room.requires_approval||false;
+            document.getElementById('roomModalTitle').textContent='Edit Room';Modal.show('roomModal');
+        }
+        async function saveRoom(){
+            const btn=document.getElementById('saveRoomBtn'),name=document.getElementById('roomName').value.trim(),loc=document.getElementById('roomLocation').value.trim();
+            if(!name||!loc){Toast.warning('Required','Name and location are required');return;}
+            Loading.buttonStart(btn);const sb=getSupabase();
+            const editId=document.getElementById('roomEditId').value;
+            // Use RPC so custom_permissions.manage_rooms is respected server-side
+            const{data,error}=await sb.rpc('upsert_room',{
+                p_room_id: editId||null,
+                p_name: name,
+                p_location: loc,
+                p_building: document.getElementById('roomBuilding').value.trim(),
+                p_floor_number: document.getElementById('roomFloor').value.trim(),
+                p_capacity: parseInt(document.getElementById('roomCapacity').value)||10,
+                p_color: document.getElementById('roomColor').value,
+                p_description: document.getElementById('roomDesc').value.trim(),
+                p_image_url: document.getElementById('roomImageUrl').value.trim(),
+                p_hospitality_enabled: document.getElementById('roomHospitality').checked,
+                p_requires_approval: document.getElementById('roomRequiresApproval').checked
+            });
+            if(error||!data?.success){Toast.error('Error',(data?.message)||error?.message||'Failed to save room');Loading.buttonStop(btn);return;}
+            Toast.success('Done',editId?'Room updated':'Room added');Modal.hide('roomModal');await loadRooms();Loading.buttonStop(btn);
+        }
+        async function toggleRoom(id,cur){
+            // Use RPC so custom_permissions.manage_rooms is respected server-side
+            const{data,error}=await getSupabase().rpc('toggle_room_status',{p_room_id:id,p_is_active:!cur});
+            if(error||!data?.success){Toast.error('Error',(data?.message)||error?.message||'Failed to update room');return;}
+            Toast.success('Done',cur?'Room disabled':'Room enabled');await loadRooms();
+        }
+        function deleteRoom(id,name){Modal.confirm('Delete Room',`Are you sure you want to permanently delete "${name}"? This will also delete all related bookings.`,async()=>{
+            // Use RPC so custom_permissions.manage_rooms is respected server-side
+            const{data,error}=await getSupabase().rpc('delete_room',{p_room_id:id});
+            if(error||!data?.success)Toast.error('Error',(data?.message)||error?.message||'Failed to delete room');
+            else{Toast.success('Done','Room deleted');await loadRooms();}
+        },{type:'danger',confirmText:'Delete'});}
+    </script>
+</body>
+</html>

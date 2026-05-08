@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Users | College of Nursing Room Booking</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="icon" href="https://www.squ.edu.om/Portals/24/SRC/nur_logo.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+	<script>
+        (function(){
+            var v = new Date().getTime();
+            ['css/styles.css'].forEach(function(f){
+                var link = document.createElement('link');
+                link.rel = 'stylesheet'; 
+                link.href = f + '?v=' + v;
+                document.head.appendChild(link);
+            });
+        })();
+		
+		
+    </script>
+    <style>
+        .users-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px}
+        .view-toggle{display:flex;gap:4px;background:var(--gray-100);border-radius:var(--radius-md);padding:3px}
+        .view-toggle-btn{padding:7px 14px;border-radius:var(--radius-sm);font-size:.82rem;font-weight:600;color:var(--gray-500);cursor:pointer;transition:all .2s;border:none;background:none}
+        .view-toggle-btn.active{background:#fff;color:var(--primary);box-shadow:0 2px 6px rgba(0,0,0,.08)}
+        .user-card{background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-lg);padding:0;transition:all .3s ease;position:relative;overflow:hidden}
+        .user-card:hover{box-shadow:var(--shadow-md);transform:translateY(-3px)}
+        .user-card-accent{height:4px;width:100%}
+        .user-card-accent.admin{background:linear-gradient(90deg,#EF4444,#F87171)}
+        .user-card-accent.manager{background:linear-gradient(90deg,#F59E0B,#FBBF24)}
+        .user-card-accent.host{background:linear-gradient(90deg,#8B5CF6,#A78BFA)}
+        .user-card-accent.user{background:linear-gradient(90deg,#3B82F6,#60A5FA)}
+        .user-card.inactive{opacity:.55;filter:grayscale(.3)}
+        .user-card-body{padding:20px}
+        .user-card-header{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+        .user-avatar-lg{width:56px;height:56px;border-radius:var(--radius-full);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:1.1rem;flex-shrink:0;box-shadow:0 3px 10px rgba(0,0,0,.15)}
+        .user-card-name{font-size:1rem;font-weight:700;color:var(--gray-900);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
+        .user-card-email{font-size:.78rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .user-card-details{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+        .user-detail-chip{display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--gray-50);border-radius:var(--radius-sm);font-size:.78rem}
+        .user-detail-chip .detail-label{font-size:.68rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+        .user-detail-chip .detail-value{font-weight:600;color:var(--gray-700)}
+        .user-card-actions{display:flex;gap:6px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--border-light)}
+        .user-card-actions .btn{flex:1;min-width:0;font-size:.78rem;padding:8px 12px}
+        .user-status-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+        .user-status-dot.active{background:#10B981;box-shadow:0 0 0 3px rgba(16,185,129,.2)}
+        .user-status-dot.inactive{background:#EF4444;box-shadow:0 0 0 3px rgba(239,68,68,.2)}
+        .role-select-modern{display:flex;gap:4px;background:var(--gray-50);border-radius:var(--radius-md);padding:3px;border:1px solid var(--border-color)}
+        .role-opt{padding:6px 12px;border-radius:var(--radius-sm);font-size:.74rem;font-weight:600;cursor:pointer;transition:all .2s;border:none;background:none;color:var(--gray-500);white-space:nowrap}
+        .role-opt:hover{background:var(--gray-200)}
+        .role-opt.active-admin{background:#EF4444;color:#fff;box-shadow:0 2px 8px rgba(239,68,68,.3)}
+        .role-opt.active-manager{background:#F59E0B;color:#fff;box-shadow:0 2px 8px rgba(245,158,11,.3)}
+        .role-opt.active-host{background:#8B5CF6;color:#fff;box-shadow:0 2px 8px rgba(139,92,246,.3)}
+        .role-opt.active-user{background:#3B82F6;color:#fff;box-shadow:0 2px 8px rgba(59,130,246,.3)}
+        .approver-indicator{position:absolute;top:12px;right:12px;background:linear-gradient(135deg,#6C5CE7,#A29BFE);color:#fff;padding:3px 10px;border-radius:var(--radius-full);font-size:.65rem;font-weight:700;display:flex;align-items:center;gap:4px}
+        @media(max-width:768px){.users-grid{grid-template-columns:1fr}.user-card-details{grid-template-columns:1fr}}
+    </style>
+</head>
+<body>
+<div class="app-layout" id="appLayout">
+    <div id="sidebarContainer"></div>
+    <main class="main-content">
+        <div id="headerContainer"></div>
+        <div class="content-area">
+            <div class="stats-grid" id="userStats"></div>
+            <div class="card mb-24">
+                <div class="card-header" style="cursor:pointer;" onclick="document.getElementById('permLegend').classList.toggle('d-none')">
+                    <h3 class="card-title"><span class="card-icon">🔐</span> Role Permissions Guide</h3>
+                    <span class="badge badge-secondary">Click to expand</span>
+                </div>
+                <div class="card-body d-none" id="permLegend">
+                    <div class="table-container"><table class="data-table"><thead><tr><th>Permission</th><th>User</th><th>Host</th><th>Manager</th><th>Admin</th></tr></thead><tbody>
+                    <tr><td>Create Bookings</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
+                    <tr><td>Cancel Any Booking</td><td>❌</td><td>❌</td><td>✅</td><td>✅</td></tr>
+                    <tr><td><strong style="color:var(--primary);">Approve/Reject Hospitality</strong></td><td>❌</td><td>❌</td><td>❌</td><td>✅</td></tr>
+                    <tr><td>Deliver Hospitality</td><td>❌</td><td>✅</td><td>❌</td><td>✅</td></tr>
+                    <tr><td>Manage Rooms</td><td>❌</td><td>❌</td><td>✅</td><td>✅</td></tr>
+                    <tr><td>Manage Users</td><td>❌</td><td>❌</td><td>❌</td><td>✅</td></tr>
+                    </tbody></table></div>
+                    <div style="margin-top:12px;padding:12px;background:#EFF6FF;border-radius:8px;border:1px solid #BFDBFE;">
+                        <p style="margin:0;font-size:.82rem;color:#1E40AF;"><strong>🔔</strong> Hospitality requests will ONLY be sent to users with <code style="background:#fff;padding:2px 6px;border-radius:4px;">approve_hospitality = true</code></p>
+                    </div>
+                </div>
+            </div>
+            <div class="filters-bar">
+                <div class="search-box"><input type="text" class="form-control has-icon" id="userSearch" placeholder="Search by name, email, department..."><span class="input-icon">🔍</span></div>
+                <button class="filter-chip active" onclick="filterU('all',this)">All</button>
+                <button class="filter-chip" onclick="filterU('user',this)">👤 Users</button>
+                <button class="filter-chip" onclick="filterU('host',this)">☕ Hosts</button>
+                <button class="filter-chip" onclick="filterU('manager',this)">💼 Managers</button>
+                <button class="filter-chip" onclick="filterU('admin',this)">🔑 Admins</button>
+                <div class="view-toggle">
+                    <button class="view-toggle-btn active" onclick="setView('cards',this)">🪟</button>
+                    <button class="view-toggle-btn" onclick="setView('table',this)">📋</button>
+                </div>
+                <button class="btn btn-outline-primary btn-sm" onclick="checkApproversAdmin()">🔍 Approvers</button>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+                <span style="font-size:.88rem;color:var(--text-secondary);font-weight:600;" id="usersCountLabel">Loading...</span>
+            </div>
+            <div id="usersContainer"><div class="skeleton skeleton-card" style="height:200px;"></div></div>
+        </div>
+    </main>
+</div>
+<div class="modal-overlay" id="permissionsModal"><div class="modal modal-lg">
+    <div class="modal-header"><h3 class="modal-title">🔐 Custom Permissions</h3><button class="modal-close" onclick="Modal.hide('permissionsModal')">&times;</button></div>
+    <div class="modal-body" id="permissionsContent"></div>
+    <div class="modal-footer"><button class="btn btn-secondary" onclick="Modal.hide('permissionsModal')">Cancel</button><button class="btn btn-danger btn-sm" id="resetPermsBtn" onclick="resetCustomPerms()">Reset</button><button class="btn btn-primary" id="savePermsBtn" onclick="saveCustomPerms()">Save</button></div>
+</div></div>
+<div class="modal-overlay" id="approversModal"><div class="modal">
+    <div class="modal-header"><h3 class="modal-title">🔍 Hospitality Approvers</h3><button class="modal-close" onclick="Modal.hide('approversModal')">&times;</button></div>
+    <div class="modal-body" id="approversContent"></div>
+</div></div>
+<script>
+var currentProfile=null,allUsers=[],uFilter='all',editingUserId=null,currentView='cards';
+var roleColors={admin:{bg:'linear-gradient(135deg,#EF4444,#DC2626)',accent:'#EF4444'},manager:{bg:'linear-gradient(135deg,#F59E0B,#D97706)',accent:'#F59E0B'},host:{bg:'linear-gradient(135deg,#8B5CF6,#7C3AED)',accent:'#8B5CF6'},user:{bg:'linear-gradient(135deg,#3B82F6,#2563EB)',accent:'#3B82F6'}};
+
+document.addEventListener('DOMContentLoaded',async function(){
+    var r=await initProtectedPage('manage-users','Manage Users','Manage user roles, permissions and accounts');
+    if(!r)return;currentProfile=r.profile;if(!requirePermission(currentProfile,'manage_users'))return;
+    await loadUsers();
+    document.getElementById('userSearch').addEventListener('input',Utils.debounce(renderU,300));
+});
+
+async function loadUsers(){var res=await getSupabase().from('profiles').select('*').order('created_at',{ascending:false});allUsers=res.data||[];renderStats();renderU();}
+
+function renderStats(){
+    var total=allUsers.length,active=allUsers.filter(function(u){return u.is_active;}).length;
+    var byRole={user:0,host:0,manager:0,admin:0};
+    allUsers.forEach(function(u){byRole[u.role]=(byRole[u.role]||0)+1;});
+    document.getElementById('userStats').innerHTML=
+        '<div class="stat-card stat-primary stagger-item"><div class="stat-info-content"><div class="stat-label">Total Users</div><div class="stat-value">'+total+'</div></div><div class="stat-icon">👥</div></div>'+
+        '<div class="stat-card stat-success stagger-item"><div class="stat-info-content"><div class="stat-label">Active</div><div class="stat-value">'+active+'</div></div><div class="stat-icon">✅</div></div>'+
+        '<div class="stat-card stat-warning stagger-item"><div class="stat-info-content"><div class="stat-label">Managers</div><div class="stat-value">'+byRole.manager+'</div></div><div class="stat-icon">💼</div></div>'+
+        '<div class="stat-card stat-info stagger-item"><div class="stat-info-content"><div class="stat-label">Admins</div><div class="stat-value">'+byRole.admin+'</div></div><div class="stat-icon">🔑</div></div>';
+}
+
+function filterU(r,btn){uFilter=r;document.querySelectorAll('.filter-chip').forEach(function(c){c.classList.remove('active');});if(btn)btn.classList.add('active');renderU();}
+function setView(v,btn){currentView=v;document.querySelectorAll('.view-toggle-btn').forEach(function(b){b.classList.remove('active');});if(btn)btn.classList.add('active');renderU();}
+function hasCustomPerms(u){if(!u.custom_permissions)return false;try{var p=typeof u.custom_permissions==='string'?JSON.parse(u.custom_permissions):u.custom_permissions;return Object.keys(p).length>0;}catch(e){return false;}}
+function canUserApprove(u){if(u.role==='admin')return true;if(u.custom_permissions){try{var perms=typeof u.custom_permissions==='string'?JSON.parse(u.custom_permissions):u.custom_permissions;return perms.approve_hospitality===true;}catch(e){}}return false;}
+
+function renderU(){
+    var search=document.getElementById('userSearch').value.toLowerCase();
+    var f=allUsers.slice();
+    if(uFilter!=='all')f=f.filter(function(u){return u.role===uFilter;});
+    if(search)f=f.filter(function(u){return(u.full_name||'').toLowerCase().indexOf(search)>=0||(u.email||'').toLowerCase().indexOf(search)>=0||(u.department||'').toLowerCase().indexOf(search)>=0;});
+    document.getElementById('usersCountLabel').textContent=f.length+' user'+(f.length!==1?'s':'')+' found';
+    var c=document.getElementById('usersContainer');
+    if(!f.length){c.innerHTML='<div class="empty-state"><div class="empty-state-icon">👥</div><h4>No users found</h4></div>';return;}
+    if(currentView==='cards')renderCards(f,c);else renderTable(f,c);
+}
+
+function renderCards(users,container){
+    var html='<div class="users-grid">';
+    for(var i=0;i<users.length;i++){
+        var u=users[i],rc=roleColors[u.role]||roleColors.user,isMe=u.id===currentProfile.id,isApprover=canUserApprove(u),isStudent=u.email&&u.email.indexOf('@student.')!==-1,hasCustom=hasCustomPerms(u);
+        html+='<div class="user-card stagger-item'+(!u.is_active?' inactive':'')+'"><div class="user-card-accent '+u.role+'"></div>'+(isApprover?'<div class="approver-indicator">🔔 Approver</div>':'')+'<div class="user-card-body"><div class="user-card-header"><div class="user-avatar-lg" style="background:'+rc.bg+';">'+Utils.getInitials(u.full_name)+'</div><div style="flex:1;min-width:0;"><div class="user-card-name">'+Utils.escapeHtml(u.full_name)+(isMe?' <span class="badge badge-primary" style="font-size:.6rem;">You</span>':'')+'</div><div class="user-card-email">'+Utils.escapeHtml(u.email)+'</div></div><div class="user-status-dot '+(u.is_active?'active':'inactive')+'" title="'+(u.is_active?'Active':'Disabled')+'"></div></div>';
+        html+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">'+Utils.getRoleBadge(u.role)+(isStudent?' <span class="badge badge-info" style="font-size:.65rem;">🎓 Student</span>':'')+(hasCustom?' <span class="badge badge-warning" style="font-size:.65rem;">⚡ Custom</span>':'')+'</div>';
+        html+='<div class="user-card-details"><div class="user-detail-chip"><span>🏢</span><div><div class="detail-label">Department</div><div class="detail-value">'+Utils.escapeHtml(u.department||'—')+'</div></div></div><div class="user-detail-chip"><span>🕐</span><div><div class="detail-label">Last Login</div><div class="detail-value">'+(u.last_login?Utils.formatRelativeTime(u.last_login):'Never')+'</div></div></div><div class="user-detail-chip"><span>📅</span><div><div class="detail-label">Joined</div><div class="detail-value">'+Utils.formatDateShort(u.created_at)+'</div></div></div><div class="user-detail-chip"><span>📱</span><div><div class="detail-label">Phone</div><div class="detail-value">'+Utils.escapeHtml(u.phone||'—')+'</div></div></div></div>';
+        if(!isMe){
+            html+='<div style="margin-bottom:14px;"><div style="font-size:.72rem;font-weight:600;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px;">Change Role</div><div class="role-select-modern"><button class="role-opt'+(u.role==='user'?' active-user':'')+'" onclick="changeRole(\''+u.id+'\',\'user\')">User</button><button class="role-opt'+(u.role==='host'?' active-host':'')+'" onclick="changeRole(\''+u.id+'\',\'host\')">Host</button><button class="role-opt'+(u.role==='manager'?' active-manager':'')+'" onclick="changeRole(\''+u.id+'\',\'manager\')">Manager</button><button class="role-opt'+(u.role==='admin'?' active-admin':'')+'" onclick="changeRole(\''+u.id+'\',\'admin\')">Admin</button></div></div>';
+            html+='<div class="user-card-actions"><button class="btn btn-outline-primary btn-sm" onclick="openPermissions(\''+u.id+'\')">🔐 Perms</button><button class="btn '+(u.is_active?'btn-outline-danger':'btn-success')+' btn-sm" onclick="toggleU(\''+u.id+'\')">'+(u.is_active?'🔒 Disable':'✅ Enable')+'</button><button class="btn btn-secondary btn-sm" onclick="resetPassword(\''+u.id+'\',\''+Utils.escapeHtml(u.email)+'\',\''+Utils.escapeHtml(u.full_name).replace(/'/g,"\\'")+'\')">🔑</button><button class="btn btn-danger btn-sm" onclick="deleteU(\''+u.id+'\',\''+Utils.escapeHtml(u.full_name).replace(/'/g,"\\'")+'\')">🗑</button></div>';
+        }else{html+='<div style="text-align:center;padding:12px;background:var(--primary-50);border-radius:var(--radius-md);font-size:.84rem;color:var(--primary);font-weight:600;">This is your account</div>';}
+        html+='</div></div>';
+    }
+    html+='</div>';container.innerHTML=html;
+}
+
+function renderTable(users,container){
+    var html='<div class="table-container"><table class="data-table"><thead><tr><th>User</th><th>Email</th><th>Department</th><th>Role</th><th>Status</th><th>Last Login</th><th>Actions</th></tr></thead><tbody>';
+    for(var i=0;i<users.length;i++){
+        var u=users[i],isMe=u.id===currentProfile.id,isApprover=canUserApprove(u);
+        html+='<tr class="stagger-item"><td><div style="display:flex;align-items:center;gap:8px;"><div class="sidebar-avatar" style="width:34px;height:34px;font-size:.78rem;">'+Utils.getInitials(u.full_name)+'</div><div><strong>'+Utils.escapeHtml(u.full_name)+'</strong>'+(isApprover?'<br><span class="badge badge-primary" style="font-size:.6rem;">🔔 Approver</span>':'')+'</div></div></td><td style="font-size:.8rem;">'+u.email+'</td><td>'+Utils.escapeHtml(u.department||'—')+'</td><td>'+Utils.getRoleBadge(u.role)+'</td><td><span class="badge '+(u.is_active?'badge-success':'badge-danger')+'">'+(u.is_active?'Active':'Disabled')+'</span></td><td style="font-size:.78rem;">'+(u.last_login?Utils.formatRelativeTime(u.last_login):'Never')+'</td><td>'+(!isMe?'<div style="display:flex;gap:4px;"><select class="form-control" style="font-size:.76rem;padding:3px 6px;min-width:90px;" onchange="changeRole(\''+u.id+'\',this.value)"><option value="user"'+(u.role==='user'?' selected':'')+'>User</option><option value="host"'+(u.role==='host'?' selected':'')+'>Host</option><option value="manager"'+(u.role==='manager'?' selected':'')+'>Manager</option><option value="admin"'+(u.role==='admin'?' selected':'')+'>Admin</option></select><button class="btn btn-xs btn-outline-primary" onclick="openPermissions(\''+u.id+'\')">🔐</button><button class="btn btn-xs '+(u.is_active?'btn-outline-danger':'btn-success')+'" onclick="toggleU(\''+u.id+'\')">'+(u.is_active?'🔒':'✅')+'</button><button class="btn btn-xs btn-danger" onclick="deleteU(\''+u.id+'\',\''+Utils.escapeHtml(u.full_name).replace(/'/g,"\\'")+'\')">🗑</button></div>':'<span class="fs-xs text-muted">You</span>')+'</td></tr>';
+    }
+    html+='</tbody></table></div>';container.innerHTML=html;
+}
+
+function openPermissions(userId){
+    editingUserId=userId;var user=allUsers.find(function(u){return u.id===userId;});if(!user)return;
+    var currentPerms={};if(user.custom_permissions){try{currentPerms=typeof user.custom_permissions==='string'?JSON.parse(user.custom_permissions):user.custom_permissions;}catch(e){}}
+    var permList=[
+        {key:'view_all_bookings',label:'View All Bookings',desc:'Can see all bookings (page access)',cat:'Bookings'},
+        {key:'cancel_any_booking',label:'Cancel Any Booking',desc:'Can cancel bookings made by other users',cat:'Bookings'},
+        {key:'extend_any_booking',label:'Extend Any Booking',desc:'Can extend other users\' bookings',cat:'Bookings'},
+        {key:'approve_booking',label:'✅ Approve Pending Bookings',desc:'Can approve bookings awaiting authorization',cat:'Bookings'},
+        {key:'reject_booking',label:'❌ Reject Pending Bookings',desc:'Can reject bookings awaiting authorization',cat:'Bookings'},
+        {key:'approve_hospitality',label:'🔔 Approve/Reject Hospitality',desc:'Can handle hospitality requests (IMPORTANT)',cat:'Hospitality'},
+        {key:'deliver_hospitality',label:'Deliver Hospitality',desc:'Can mark as delivered',cat:'Hospitality'},
+        {key:'cancel_any_hospitality',label:'Cancel Any Hospitality',desc:'Can cancel any request',cat:'Hospitality'},
+        {key:'view_hospitality_analytics',label:'View Hospitality Analytics',desc:'Can view hospitality reports',cat:'Hospitality'},
+        {key:'manage_rooms',label:'Manage Rooms',desc:'Add, edit, delete rooms',cat:'Management'},
+        {key:'view_activity_log',label:'Activity Log',desc:'Can view system log',cat:'Management'},
+        {key:'export_data',label:'Export Data',desc:'Can export reports / CSVs',cat:'Management'}
+    ];
+    var rolePerms={};permList.forEach(function(p){var a=APP_CONFIG.permissions[p.key]||[];rolePerms[p.key]=a.indexOf(user.role)!==-1;});
+    var cats={};permList.forEach(function(p){if(!cats[p.cat])cats[p.cat]=[];cats[p.cat].push(p);});
+    var html='<div style="margin-bottom:16px;display:flex;align-items:center;gap:12px;"><div class="sidebar-avatar" style="width:42px;height:42px;font-size:.9rem;">'+Utils.getInitials(user.full_name)+'</div><div><strong>'+Utils.escapeHtml(user.full_name)+'</strong><br><span class="fs-xs text-muted">'+user.email+'</span> '+Utils.getRoleBadge(user.role)+'</div></div>';
+    html+='<div style="background:var(--info-light);border-radius:var(--radius-md);padding:12px 16px;margin-bottom:20px;border:1px solid #BFDBFE;"><p style="font-size:.82rem;color:#1E40AF;margin:0;">ℹ️ Override default role permissions for this user.</p></div>';
+    Object.keys(cats).forEach(function(cat){
+        html+='<h4 style="margin:16px 0 8px;font-size:.88rem;color:var(--gray-600);">'+cat+'</h4>';
+        cats[cat].forEach(function(p){
+            var isDefault=rolePerms[p.key],cv=currentPerms[p.key];
+            html+='<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border-light);"><div style="flex:1;"><div style="font-size:.86rem;font-weight:600;">'+p.label+'</div><div style="font-size:.74rem;color:var(--text-muted);">'+p.desc+'</div><div style="font-size:.7rem;color:var(--text-muted);margin-top:2px;">Default: '+(isDefault?'<span style="color:var(--success)">✅</span>':'<span style="color:var(--danger)">❌</span>')+'</div></div><select class="form-control" style="width:130px;font-size:.8rem;padding:6px 10px;" id="perm_'+p.key+'"><option value="default"'+(cv===undefined?' selected':'')+'>Default</option><option value="true"'+(cv===true?' selected':'')+'>✅ Allow</option><option value="false"'+(cv===false?' selected':'')+'>❌ Deny</option></select></div>';
+        });
+    });
+    document.getElementById('permissionsContent').innerHTML=html;Modal.show('permissionsModal');
+}
+
+async function saveCustomPerms(){
+    if(!editingUserId)return;var perms={};
+    ['view_all_bookings','cancel_any_booking','extend_any_booking','approve_booking','reject_booking','approve_hospitality','deliver_hospitality','cancel_any_hospitality','view_hospitality_analytics','manage_rooms','view_activity_log','export_data'].forEach(function(key){var sel=document.getElementById('perm_'+key);if(sel&&sel.value!=='default')perms[key]=sel.value==='true';});
+    Loading.buttonStart(document.getElementById('savePermsBtn'));
+    var res=await getSupabase().from('profiles').update({custom_permissions:perms}).eq('id',editingUserId);
+    Loading.buttonStop(document.getElementById('savePermsBtn'));
+    if(res.error)Toast.error('Error',res.error.message);
+    else{Toast.success('Saved','Permissions updated');Modal.hide('permissionsModal');await loadUsers();}
+}
+
+async function resetCustomPerms(){if(!editingUserId)return;Modal.confirm('Reset','Reset to defaults?',async function(){await getSupabase().from('profiles').update({custom_permissions:null}).eq('id',editingUserId);Toast.success('Reset','Done');Modal.hide('permissionsModal');await loadUsers();});}
+
+async function changeRole(uid,role){if(!Security.rateLimit('role_'+uid,2000)){Toast.warning('Wait','Processing...');return;}var res=await getSupabase().rpc('admin_update_user_role',{p_user_id:uid,p_new_role:role});if(res.data&&res.data.success){Toast.success('Done',res.data.message);await loadUsers();}else Toast.error('Error',(res.data&&res.data.message)||'Failed');}
+async function toggleU(uid){var res=await getSupabase().rpc('admin_toggle_user_status',{p_user_id:uid});if(res.data&&res.data.success){Toast.success('Done',res.data.message);await loadUsers();}else Toast.error('Error',(res.data&&res.data.message)||'Failed');}
+function resetPassword(uid,email,name){Modal.confirm('Reset Password','Send reset email to "'+name+'"?',async function(){Loading.show('Sending...');try{await getSupabase().auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+'/login.html?reset=true'});}catch(e){}Loading.hide();Toast.success('Sent','Reset email sent to '+email);},{confirmText:'Send'});}
+function deleteU(uid,name){Modal.confirm('Delete User','Permanently delete "'+name+'"?',async function(){var res=await getSupabase().rpc('admin_delete_user',{p_user_id:uid});if(res.data&&res.data.success){Toast.success('Done',res.data.message);await loadUsers();}else Toast.error('Error',(res.data&&res.data.message)||'Failed');},{type:'danger',confirmText:'Delete'});}
+
+function checkApproversAdmin(){
+    Loading.show('Checking...');
+    Permissions.getHospitalityApprovers().then(function(approvers){
+        Loading.hide();
+        if(!approvers||approvers.length===0){Toast.error('No Approvers','No hospitality approvers configured!');return;}
+        var html='<div style="text-align:center;margin-bottom:20px;"><div style="font-size:2.5rem;margin-bottom:8px;">✅</div><h3>'+approvers.length+' Approver(s) Found</h3><p style="color:var(--text-muted);font-size:.84rem;">These users receive hospitality notifications.</p></div>';
+        for(var i=0;i<approvers.length;i++){var a=approvers[i];html+='<div class="booking-detail-row"><div class="booking-detail-icon" style="background:'+(roleColors[a.role]||roleColors.user).accent+'20;color:'+(roleColors[a.role]||roleColors.user).accent+';">'+Utils.getInitials(a.full_name)+'</div><div class="booking-detail-content"><div class="booking-detail-label">'+a.role+'</div><div class="booking-detail-value">'+Utils.escapeHtml(a.full_name)+'<br><span style="font-size:.78rem;color:var(--text-muted);">'+Utils.escapeHtml(a.email)+'</span></div></div></div>';}
+        document.getElementById('approversContent').innerHTML=html;Modal.show('approversModal');
+    }).catch(function(err){Loading.hide();Toast.error('Error',err.message);});
+}
+</script>
+</body>
+</html>

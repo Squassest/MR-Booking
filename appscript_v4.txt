@@ -1,0 +1,790 @@
+/**
+ * =============================================
+ * College of Nursing - Room Booking System
+ * Google Apps Script - Professional Email Service v4.0
+ * NEW: sendBookingApprovalRequest (notify approvers of pending booking)
+ * NEW: sendBookingApprovalUpdate (notify booker of approval/rejection)
+ * UPDATED: sendHospitalityUpdateEmail handles approval/delivery notes too
+ * Designed by: Hisham Al Haimli
+ * =============================================
+ */
+
+function doPost(e) {
+  try {
+    var contents = '';
+    if (e.postData) {
+      contents = e.postData.contents;
+    }
+    
+    if (!contents) {
+      Logger.log('doPost: No contents received');
+      return ContentService.createTextOutput(JSON.stringify({success: false, message: 'No data'}));
+    }
+    
+    Logger.log('doPost received, length: ' + contents.length);
+    
+    var data = JSON.parse(contents);
+    Logger.log('Action: ' + data.action);
+    
+    return processAction(data);
+  } catch(err) {
+    Logger.log('doPost Error: ' + err.toString());
+    return ContentService.createTextOutput(JSON.stringify({success: false, message: err.toString()}));
+  }
+}
+
+function doGet(e) {
+  try {
+    // Check if data parameter exists (fallback method)
+    if (e && e.parameter && e.parameter.data) {
+      var decoded = decodeURIComponent(e.parameter.data);
+      Logger.log('doGet received data, length: ' + decoded.length);
+      var data = JSON.parse(decoded);
+      Logger.log('doGet Action: ' + data.action);
+      return processAction(data);
+    }
+    
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'active', 
+      service: 'College of Nursing Room Booking Email Service v3.2'
+    }));
+  } catch(err) {
+    Logger.log('doGet Error: ' + err.toString());
+    return ContentService.createTextOutput(JSON.stringify({success: false, message: err.toString()}));
+  }
+}
+
+function processAction(data) {
+  try {
+    switch(data.action) {
+      case 'sendBookingConfirmation':
+        return sendBookingConfirmationEmail(data);
+      case 'sendInvitation':
+        return sendInvitationEmails(data);
+      case 'sendCancellation':
+        return sendCancellationEmails(data);
+      case 'sendHospitalityUpdate':
+        return sendHospitalityUpdateEmail(data);
+      case 'sendHospitalityRequest':
+        return sendHospitalityRequestEmail(data);
+      case 'sendReminder':
+        return sendReminderEmail(data);
+      case 'sendBookingApprovalRequest':
+        return sendBookingApprovalRequestEmail(data);
+      case 'sendBookingApprovalUpdate':
+        return sendBookingApprovalUpdateEmail(data);
+      default:
+        Logger.log('Unknown action: ' + data.action);
+        return ContentService.createTextOutput(JSON.stringify({success: false, message: 'Unknown action: ' + data.action}));
+    }
+  } catch(err) {
+    Logger.log('processAction Error: ' + err.toString());
+    return ContentService.createTextOutput(JSON.stringify({success: false, message: err.toString()}));
+  }
+}
+
+// =============================================
+// Helper functions
+// =============================================
+function safeVal(obj, keys, fallback) {
+  fallback = fallback || '';
+  if (!obj) return fallback;
+  for (var i = 0; i < keys.length; i++) {
+    var val = obj[keys[i]];
+    if (val !== undefined && val !== null && val !== '') return String(val);
+  }
+  return fallback;
+}
+
+function formatTimeVal(t) {
+  if (!t) return '';
+  var parts = t.split(':');
+  if (parts.length < 2) return t;
+  var h = parseInt(parts[0]);
+  var m = parts[1];
+  var period = h >= 12 ? 'PM' : 'AM';
+  var h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+  return h12 + ':' + m + ' ' + period;
+}
+
+function formatDateVal(d) {
+  if (!d) return '';
+  try {
+    var date = new Date(d + (d.indexOf('T') >= 0 ? '' : 'T00:00:00'));
+    if (isNaN(date.getTime())) return d;
+    var options = {year: 'numeric', month: 'long', day: 'numeric', weekday: 'short'};
+    return date.toLocaleDateString('en-US', options);
+  } catch(e) { return d; }
+}
+
+function smartFormat(val, type) {
+  if (!val || val === 'undefined' || val === 'null') return '';
+  val = String(val);
+  if (type === 'time' && val.indexOf(':') >= 0 && val.length <= 8) return formatTimeVal(val);
+  if (type === 'date' && val.indexOf('-') >= 0 && val.length <= 10) return formatDateVal(val);
+  return val;
+}
+
+// =============================================
+// Email Wrapper
+// =============================================
+function getEmailWrapper(content, designer, appName) {
+  var orgName = appName || 'College of Nursing - Sultan Qaboos University';
+  var designerName = designer || 'Hisham Al Haimli';
+  return '<!DOCTYPE html>' +
+'<html lang="en">' +
+'<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>' +
+'<body style="margin:0;padding:0;background:#f0f4f8;font-family:Inter,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;">' +
+'  <div style="max-width:640px;margin:0 auto;padding:24px 16px;">' +
+'    <div style="text-align:center;margin-bottom:24px;">' +
+'      <table cellpadding="0" cellspacing="0" style="margin:0 auto;"><tr>' +
+'        <td style="width:44px;height:44px;background:linear-gradient(135deg,#4F46E5,#7C3AED);border-radius:12px;text-align:center;vertical-align:middle;">' +
+'          <span style="font-size:22px;line-height:44px;">&#127973;</span>' +
+'        </td>' +
+'        <td style="padding-left:12px;">' +
+'          <div style="font-size:16px;font-weight:700;color:#1e293b;">Room Booking System</div>' +
+'          <div style="font-size:12px;color:#64748b;">' + orgName + '</div>' +
+'        </td>' +
+'      </tr></table>' +
+'    </div>' +
+'    <div style="background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 4px 30px rgba(0,0,0,0.06);border:1px solid #e2e8f0;">' +
+      content +
+'    </div>' +
+'    <div style="text-align:center;padding:28px 0 12px;">' +
+'      <p style="font-size:12px;color:#94a3b8;margin:0 0 6px;">' + orgName + '</p>' +
+'      <p style="font-size:11px;color:#cbd5e1;margin:0;">Designed by <span style="color:#6366F1;font-weight:600;">' + designerName + '</span></p>' +
+'    </div>' +
+'  </div>' +
+'</body></html>';
+}
+
+function getDetailRow(icon, label, value, color) {
+  if (!value || value === 'undefined' || value === 'null' || value === '') return '';
+  var bgColor = color ? color + '15' : '#F8FAFC';
+  return '<tr><td style="padding:14px 20px;border-bottom:1px solid #f1f5f9;">' +
+    '<table cellpadding="0" cellspacing="0" width="100%"><tr>' +
+    '<td style="width:42px;"><div style="width:38px;height:38px;background:' + bgColor + ';border-radius:10px;text-align:center;line-height:38px;font-size:16px;">' + icon + '</div></td>' +
+    '<td style="padding-left:14px;">' +
+    '<div style="font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:0.5px;font-weight:600;">' + label + '</div>' +
+    '<div style="font-size:14px;color:#1e293b;font-weight:600;margin-top:2px;">' + value + '</div>' +
+    '</td></tr></table></td></tr>';
+}
+
+// =============================================
+// 1. Booking Confirmation Email
+// =============================================
+function sendBookingConfirmationEmail(data) {
+  var booking = data.booking || {};
+  var user = data.user || {};
+  var calendarLink = data.calendarLink || '#';
+  var designer = data.designer;
+  var appName = data.appName;
+  
+  var userName = safeVal(user, ['full_name', 'name'], 'there');
+  var userEmail = safeVal(user, ['email'], '');
+  var bTitle = safeVal(booking, ['title'], 'Meeting');
+  var bDesc = safeVal(booking, ['description'], '');
+  var bRoomName = safeVal(booking, ['room_name', 'roomName'], 'Room');
+  var bRoomLocation = safeVal(booking, ['room_location', 'roomLocation'], '');
+  var bDate = safeVal(booking, ['booking_date', 'date'], '');
+  var bStartTime = safeVal(booking, ['start_time', 'startTime'], '');
+  var bEndTime = safeVal(booking, ['end_time', 'endTime'], '');
+  var bAttendees = safeVal(booking, ['attendees_count', 'attendeesCount'], '1');
+  var bHospitality = booking.hospitality_requested;
+  var bRecurrence = safeVal(booking, ['recurrence_type'], 'none');
+  var bId = safeVal(booking, ['booking_id', 'id'], '');
+
+  var displayDate = smartFormat(bDate, 'date');
+  var displayStart = smartFormat(bStartTime, 'time');
+  var displayEnd = smartFormat(bEndTime, 'time');
+
+  Logger.log('sendBookingConfirmationEmail - To: ' + userEmail + ', Title: ' + bTitle);
+
+  var content = '' +
+    '<div style="background:linear-gradient(135deg,#059669 0%,#10B981 50%,#34D399 100%);padding:48px 36px;text-align:center;">' +
+    '  <div style="width:72px;height:72px;background:rgba(255,255,255,0.2);border-radius:50%;margin:0 auto 18px;line-height:72px;"><span style="font-size:34px;">&#10004;</span></div>' +
+    '  <h1 style="color:#ffffff;font-size:26px;font-weight:800;margin:0 0 8px;">Booking Confirmed!</h1>' +
+    '  <p style="color:rgba(255,255,255,0.85);font-size:14px;margin:0;">Your meeting room has been successfully reserved</p>' +
+    '</div>' +
+    '<div style="padding:32px 36px 0;">' +
+    '  <p style="font-size:15px;color:#334155;line-height:1.7;margin:0;">Hello <strong style="color:#059669;">' + userName + '</strong>,</p>' +
+    '  <p style="font-size:14px;color:#64748b;line-height:1.8;margin:8px 0 0;">Great news! Your booking has been confirmed:</p>' +
+    '</div>' +
+    '<div style="padding:20px 36px;">' +
+    '  <div style="background:#f8fafc;border-radius:16px;border:1px solid #e2e8f0;overflow:hidden;">' +
+    '    <div style="padding:16px 20px;background:linear-gradient(135deg,#f0fdf4,#ecfdf5);border-bottom:2px solid #d1fae5;">' +
+    '      <h3 style="font-size:16px;font-weight:700;color:#065f46;margin:0;">&#128204; ' + bTitle + '</h3>' +
+    (bDesc ? '<p style="font-size:12px;color:#6b7280;margin:4px 0 0;">' + bDesc + '</p>' : '') +
+    '    </div>' +
+    '    <table cellpadding="0" cellspacing="0" width="100%">' +
+    getDetailRow('&#127970;', 'Room', bRoomName + (bRoomLocation ? ' — ' + bRoomLocation : ''), '#6366F1') +
+    getDetailRow('&#128197;', 'Date', displayDate || bDate, '#F59E0B') +
+    getDetailRow('&#128336;', 'Time', (displayStart || bStartTime) + ' — ' + (displayEnd || bEndTime), '#3B82F6') +
+    getDetailRow('&#128101;', 'Attendees', bAttendees + ' people', '#8B5CF6') +
+    (bHospitality ? getDetailRow('&#9749;', 'Hospitality', 'Requested — Pending approval', '#D97706') : '') +
+    (bRecurrence && bRecurrence !== 'none' ? getDetailRow('&#128260;', 'Recurring', bRecurrence.charAt(0).toUpperCase() + bRecurrence.slice(1), '#EC4899') : '') +
+    '    </table>' +
+    '  </div>' +
+    '</div>' +
+    '<div style="text-align:center;padding:28px 36px;">' +
+    '  <a href="' + calendarLink + '" target="_blank" style="display:inline-block;background:linear-gradient(135deg,#4F46E5,#7C3AED);color:#ffffff;padding:16px 48px;border-radius:14px;font-size:15px;font-weight:700;text-decoration:none;box-shadow:0 8px 24px rgba(99,102,241,0.35);">&#128197; Add to Google Calendar</a>' +
+    '</div>' +
+    '<div style="height:24px;"></div>';
+  
+  var htmlBody = getEmailWrapper(content, designer, appName);
+  
+  if (userEmail) {
+    try {
+      GmailApp.sendEmail(userEmail, 
+        '✅ Booking Confirmed: ' + bTitle,
+        'Your booking has been confirmed: ' + bTitle + ' on ' + (displayDate || bDate),
+        { htmlBody: htmlBody, name: 'College of Nursing - Room Booking' }
+      );
+      Logger.log('✅ Confirmation sent to: ' + userEmail);
+    } catch(e) {
+      Logger.log('❌ Confirmation email failed to ' + userEmail + ': ' + e.toString());
+    }
+  } else {
+    Logger.log('⚠️ No user email provided for booking confirmation');
+  }
+  
+  return ContentService.createTextOutput(JSON.stringify({success: true}));
+}
+
+// =============================================
+// 2. Invitation Emails
+// =============================================
+function sendInvitationEmails(data) {
+  var booking = data.booking || {};
+  var attendees = data.attendees || [];
+  var calendarLink = data.calendarLink || '#';
+  var designer = data.designer;
+  var appName = data.appName;
+  
+  var bTitle = safeVal(booking, ['title'], 'Meeting');
+  var bDesc = safeVal(booking, ['description'], '');
+  var bRoomName = safeVal(booking, ['roomName', 'room_name'], 'Room');
+  var bRoomLocation = safeVal(booking, ['roomLocation', 'room_location'], '');
+  var bDate = safeVal(booking, ['booking_date', 'date'], '');
+  var bStartTime = safeVal(booking, ['start_time', 'startTime'], '');
+  var bEndTime = safeVal(booking, ['end_time', 'endTime'], '');
+  var bOrganizer = safeVal(booking, ['organizerName', 'organizer_name', 'booker_name'], 'A colleague');
+  
+  var displayDate = smartFormat(bDate, 'date');
+  var displayStart = smartFormat(bStartTime, 'time');
+  var displayEnd = smartFormat(bEndTime, 'time');
+  var roomFull = bRoomName + (bRoomLocation ? ' — ' + bRoomLocation : '');
+
+  Logger.log('sendInvitationEmails - ' + attendees.length + ' attendees for: ' + bTitle);
+
+  for (var i = 0; i < attendees.length; i++) {
+    var attendee = attendees[i];
+    var attendeeName = safeVal(attendee, ['name'], 'Colleague');
+    var attendeeEmail = safeVal(attendee, ['email'], '');
+    
+    if (!attendeeEmail) continue;
+
+    var content = '' +
+      '<div style="background:linear-gradient(135deg,#4F46E5 0%,#7C3AED 50%,#9333EA 100%);padding:48px 36px;text-align:center;">' +
+      '  <div style="width:72px;height:72px;background:rgba(255,255,255,0.2);border-radius:50%;margin:0 auto 18px;line-height:72px;"><span style="font-size:34px;">&#128236;</span></div>' +
+      '  <h1 style="color:#ffffff;font-size:26px;font-weight:800;margin:0 0 8px;">Meeting Invitation</h1>' +
+      '  <p style="color:rgba(255,255,255,0.85);font-size:14px;margin:0;">You\'ve been invited to join a meeting</p>' +
+      '</div>' +
+      '<div style="padding:32px 36px 0;">' +
+      '  <p style="font-size:15px;color:#334155;line-height:1.7;margin:0;">Hello <strong style="color:#6366F1;">' + attendeeName + '</strong>,</p>' +
+      '  <p style="font-size:14px;color:#64748b;line-height:1.8;margin:8px 0 0;"><strong>' + bOrganizer + '</strong> has invited you to:</p>' +
+      '</div>' +
+      '<div style="padding:20px 36px;">' +
+      '  <div style="background:#f8fafc;border-radius:16px;border:1px solid #e2e8f0;overflow:hidden;">' +
+      '    <div style="padding:16px 20px;background:linear-gradient(135deg,#eef2ff,#e0e7ff);border-bottom:2px solid #c7d2fe;">' +
+      '      <h3 style="font-size:16px;font-weight:700;color:#3730a3;margin:0;">&#128204; ' + bTitle + '</h3>' +
+      '    </div>' +
+      '    <table cellpadding="0" cellspacing="0" width="100%">' +
+      getDetailRow('&#127970;', 'Room', roomFull, '#6366F1') +
+      getDetailRow('&#128197;', 'Date', displayDate || bDate, '#F59E0B') +
+      getDetailRow('&#128336;', 'Time', (displayStart || bStartTime) + ' — ' + (displayEnd || bEndTime), '#3B82F6') +
+      getDetailRow('&#128100;', 'Organizer', bOrganizer, '#10B981') +
+      '    </table>' +
+      '  </div>' +
+      '</div>' +
+      '<div style="text-align:center;padding:28px 36px 32px;">' +
+      '  <a href="' + calendarLink + '" target="_blank" style="display:inline-block;background:linear-gradient(135deg,#4F46E5,#7C3AED);color:#ffffff;padding:16px 48px;border-radius:14px;font-size:15px;font-weight:700;text-decoration:none;">&#128197; Add to Calendar</a>' +
+      '</div>';
+    
+    var htmlBody = getEmailWrapper(content, designer, appName);
+    
+    try {
+      GmailApp.sendEmail(attendeeEmail, 
+        '📅 Meeting Invitation: ' + bTitle,
+        'You have been invited to: ' + bTitle + ' by ' + bOrganizer,
+        { htmlBody: htmlBody, name: 'College of Nursing - Room Booking' }
+      );
+      Logger.log('✅ Invitation sent to: ' + attendeeEmail);
+    } catch(e) {
+      Logger.log('❌ Invitation failed to ' + attendeeEmail + ': ' + e.toString());
+    }
+  }
+  
+  return ContentService.createTextOutput(JSON.stringify({success: true}));
+}
+
+// =============================================
+// 3. Cancellation Emails
+// =============================================
+function sendCancellationEmails(data) {
+  var booking = data.booking || {};
+  var recipients = data.recipients || [];
+  var designer = data.designer;
+  var appName = data.appName;
+  
+  if (!Array.isArray(recipients)) recipients = [recipients];
+  
+  var bTitle = safeVal(booking, ['title'], 'Meeting');
+  var bRoomName = safeVal(booking, ['roomName', 'room_name'], 'Room');
+  var bDate = safeVal(booking, ['booking_date', 'date'], '');
+  var bStartTime = safeVal(booking, ['start_time', 'startTime'], '');
+  var bEndTime = safeVal(booking, ['end_time', 'endTime'], '');
+  var bReason = safeVal(booking, ['reason', 'cancellation_reason'], '');
+  
+  var displayDate = smartFormat(bDate, 'date');
+  var displayStart = smartFormat(bStartTime, 'time');
+  var displayEnd = smartFormat(bEndTime, 'time');
+
+  Logger.log('sendCancellationEmails - ' + recipients.length + ' recipients for: ' + bTitle);
+
+  for (var i = 0; i < recipients.length; i++) {
+    var recipient = recipients[i];
+    var rName = safeVal(recipient, ['name', 'full_name'], 'there');
+    var rEmail = safeVal(recipient, ['email'], '');
+    if (!rEmail) continue;
+
+    var content = '' +
+      '<div style="background:linear-gradient(135deg,#DC2626 0%,#EF4444 50%,#F87171 100%);padding:48px 36px;text-align:center;">' +
+      '  <div style="width:72px;height:72px;background:rgba(255,255,255,0.2);border-radius:50%;margin:0 auto 18px;line-height:72px;"><span style="font-size:34px;">&#10060;</span></div>' +
+      '  <h1 style="color:#ffffff;font-size:26px;font-weight:800;margin:0 0 8px;">Booking Cancelled</h1>' +
+      '</div>' +
+      '<div style="padding:32px 36px 0;">' +
+      '  <p style="font-size:15px;color:#334155;margin:0;">Hello <strong>' + rName + '</strong>,</p>' +
+      '  <p style="font-size:14px;color:#64748b;margin:8px 0 0;">The following booking has been cancelled:</p>' +
+      '</div>' +
+      '<div style="padding:20px 36px;">' +
+      '  <div style="background:#fef2f2;border-radius:16px;border:1px solid #fecaca;overflow:hidden;">' +
+      '    <table cellpadding="0" cellspacing="0" width="100%">' +
+      getDetailRow('&#128204;', 'Meeting', bTitle, '#EF4444') +
+      getDetailRow('&#127970;', 'Room', bRoomName, '#EF4444') +
+      getDetailRow('&#128197;', 'Date', displayDate || bDate, '#EF4444') +
+      getDetailRow('&#128336;', 'Time', (displayStart || bStartTime) + ' — ' + (displayEnd || bEndTime), '#EF4444') +
+      (bReason ? getDetailRow('&#128203;', 'Reason', bReason, '#EF4444') : '') +
+      '    </table>' +
+      '  </div>' +
+      '</div>' +
+      '<div style="height:32px;"></div>';
+    
+    var htmlBody = getEmailWrapper(content, designer, appName);
+    
+    try {
+      GmailApp.sendEmail(rEmail,
+        '❌ Booking Cancelled: ' + bTitle,
+        'Booking cancelled: ' + bTitle,
+        { htmlBody: htmlBody, name: 'College of Nursing - Room Booking' }
+      );
+      Logger.log('✅ Cancellation sent to: ' + rEmail);
+    } catch(e) {
+      Logger.log('❌ Cancellation failed to ' + rEmail + ': ' + e.toString());
+    }
+  }
+  
+  return ContentService.createTextOutput(JSON.stringify({success: true}));
+}
+
+// =============================================
+// 4. Hospitality Update Email (to booker)
+// =============================================
+function sendHospitalityUpdateEmail(data) {
+  var booking = data.booking || {};
+  var status = data.status || 'approved';
+  var handledBy = data.handledBy || 'System';
+  var designer = data.designer;
+  var appName = data.appName;
+  
+  var bTitle = safeVal(booking, ['title'], 'Meeting');
+  var bRoomName = safeVal(booking, ['roomName', 'room_name'], 'Room');
+  var bDate = safeVal(booking, ['booking_date', 'date'], '');
+  var bStartTime = safeVal(booking, ['start_time', 'startTime'], '');
+  var bEndTime = safeVal(booking, ['end_time', 'endTime'], '');
+  var bBookerName = safeVal(booking, ['booker_name', 'organizerName', 'organizer_name'], 'there');
+  var bBookerEmail = safeVal(booking, ['booker_email', 'organizerEmail', 'organizer_email'], '');
+  var bHospDetails = safeVal(booking, ['hospitality_details'], '');
+  
+  var displayDate = smartFormat(bDate, 'date');
+  var displayStart = smartFormat(bStartTime, 'time');
+  var displayEnd = smartFormat(bEndTime, 'time');
+
+  Logger.log('sendHospitalityUpdateEmail - Status: ' + status + ', To: ' + bBookerEmail);
+
+  var statusConfig = {
+    approved: { emoji: '&#10004;', title: 'Hospitality Approved', subtitle: 'Your hospitality request has been approved!', gradient: 'linear-gradient(135deg,#059669,#10B981,#34D399)', color: '#059669' },
+    rejected: { emoji: '&#128683;', title: 'Hospitality Rejected', subtitle: 'Your hospitality request has been declined', gradient: 'linear-gradient(135deg,#DC2626,#EF4444,#F87171)', color: '#DC2626' },
+    delivered: { emoji: '&#127881;', title: 'Hospitality Delivered!', subtitle: 'Your hospitality order has been delivered!', gradient: 'linear-gradient(135deg,#2563EB,#3B82F6,#60A5FA)', color: '#2563EB' },
+    cancelled: { emoji: '&#10060;', title: 'Hospitality Cancelled', subtitle: 'Hospitality request cancelled', gradient: 'linear-gradient(135deg,#DC2626,#EF4444,#F87171)', color: '#DC2626' }
+  };
+  
+  var cfg = statusConfig[status] || statusConfig.approved;
+
+  var content = '' +
+    '<div style="background:' + cfg.gradient + ';padding:48px 36px;text-align:center;">' +
+    '  <div style="width:72px;height:72px;background:rgba(255,255,255,0.2);border-radius:50%;margin:0 auto 18px;line-height:72px;"><span style="font-size:34px;">' + cfg.emoji + '</span></div>' +
+    '  <h1 style="color:#ffffff;font-size:26px;font-weight:800;margin:0 0 8px;">' + cfg.title + '</h1>' +
+    '  <p style="color:rgba(255,255,255,0.85);font-size:14px;margin:0;">' + cfg.subtitle + '</p>' +
+    '</div>' +
+    '<div style="padding:32px 36px 0;">' +
+    '  <p style="font-size:15px;color:#334155;margin:0;">Hello <strong style="color:' + cfg.color + ';">' + bBookerName + '</strong>,</p>' +
+    '</div>' +
+    '<div style="padding:20px 36px;">' +
+    '  <div style="background:#f8fafc;border-radius:16px;border:1px solid #e2e8f0;overflow:hidden;">' +
+    '    <table cellpadding="0" cellspacing="0" width="100%">' +
+    getDetailRow('&#128204;', 'Meeting', bTitle, cfg.color) +
+    getDetailRow('&#127970;', 'Room', bRoomName, '#6366F1') +
+    getDetailRow('&#128197;', 'Date', displayDate || bDate, '#F59E0B') +
+    getDetailRow('&#128336;', 'Time', (displayStart || bStartTime) + ' — ' + (displayEnd || bEndTime), '#3B82F6') +
+    (bHospDetails ? getDetailRow('&#9749;', 'Order Details', bHospDetails, '#D97706') : '') +
+    getDetailRow('&#128100;', 'Handled By', handledBy, '#8B5CF6') +
+    (data.notes ? getDetailRow(
+        status === 'approved' ? '&#9989;' : (status === 'delivered' ? '&#127881;' : (status === 'rejected' ? '&#128683;' : '&#128221;')),
+        status === 'approved' ? 'Approval Notes' : (status === 'delivered' ? 'Delivery Notes' : (status === 'rejected' ? 'Rejection Reason' : 'Notes')),
+        String(data.notes), cfg.color
+    ) : '') +
+    '    </table>' +
+    '  </div>' +
+    '</div>' +
+    '<div style="height:24px;"></div>';
+  
+  var htmlBody = getEmailWrapper(content, designer, appName);
+  
+  if (bBookerEmail) {
+    try {
+      GmailApp.sendEmail(bBookerEmail,
+        cfg.title + ': ' + bTitle,
+        cfg.title + ' for: ' + bTitle,
+        { htmlBody: htmlBody, name: 'College of Nursing - Room Booking' }
+      );
+      Logger.log('✅ Hospitality ' + status + ' email sent to: ' + bBookerEmail);
+    } catch(e) {
+      Logger.log('❌ Hospitality update email failed to ' + bBookerEmail + ': ' + e.toString());
+    }
+  } else {
+    Logger.log('⚠️ No booker email for hospitality update');
+  }
+  
+  return ContentService.createTextOutput(JSON.stringify({success: true}));
+}
+
+// =============================================
+// 5. Hospitality Request Email (to admins/hosts)
+// =============================================
+function sendHospitalityRequestEmail(data) {
+  var booking = data.booking || {};
+  var recipients = data.recipients || [];
+  var designer = data.designer;
+  var appName = data.appName;
+  
+  var bTitle = safeVal(booking, ['title'], 'Meeting');
+  var bRoomName = safeVal(booking, ['roomName', 'room_name'], 'Room');
+  var bDate = safeVal(booking, ['booking_date', 'date'], '');
+  var bStartTime = safeVal(booking, ['start_time', 'startTime'], '');
+  var bEndTime = safeVal(booking, ['end_time', 'endTime'], '');
+  var bOrganizer = safeVal(booking, ['organizerName', 'organizer_name'], 'Someone');
+  var bOrgEmail = safeVal(booking, ['organizerEmail', 'organizer_email'], '');
+  var bDetails = safeVal(booking, ['details', 'hospitality_details'], 'No details provided');
+
+  Logger.log('sendHospitalityRequestEmail - ' + recipients.length + ' recipients for: ' + bTitle);
+
+  var content = '' +
+    '<div style="background:linear-gradient(135deg,#D97706 0%,#F59E0B 50%,#FBBF24 100%);padding:48px 36px;text-align:center;">' +
+    '  <div style="width:72px;height:72px;background:rgba(255,255,255,0.2);border-radius:50%;margin:0 auto 18px;line-height:72px;"><span style="font-size:34px;">&#9749;</span></div>' +
+    '  <h1 style="color:#ffffff;font-size:26px;font-weight:800;margin:0 0 8px;">New Hospitality Request</h1>' +
+    '  <p style="color:rgba(255,255,255,0.9);font-size:14px;margin:0;">A new hospitality service has been requested</p>' +
+    '</div>' +
+    '<div style="padding:32px 36px 0;">' +
+    '  <p style="font-size:14px;color:#64748b;margin:0;">A new hospitality request requires your attention:</p>' +
+    '</div>' +
+    '<div style="padding:20px 36px;">' +
+    '  <div style="background:#f8fafc;border-radius:16px;border:1px solid #e2e8f0;overflow:hidden;">' +
+    '    <table cellpadding="0" cellspacing="0" width="100%">' +
+    getDetailRow('&#128204;', 'Meeting', bTitle, '#D97706') +
+    getDetailRow('&#127970;', 'Room', bRoomName, '#6366F1') +
+    getDetailRow('&#128197;', 'Date & Time', (smartFormat(bDate, 'date') || bDate) + ' | ' + (smartFormat(bStartTime, 'time') || bStartTime) + ' — ' + (smartFormat(bEndTime, 'time') || bEndTime), '#3B82F6') +
+    getDetailRow('&#128100;', 'Requested By', bOrganizer + (bOrgEmail ? ' (' + bOrgEmail + ')' : ''), '#10B981') +
+    getDetailRow('&#9749;', 'Details', bDetails, '#D97706') +
+    '    </table>' +
+    '  </div>' +
+    '</div>' +
+    '<div style="text-align:center;padding:20px 36px 32px;">' +
+    '  <p style="font-size:13px;color:#64748b;">Please log in to the system to review this request.</p>' +
+    '</div>';
+  
+  var htmlBody = getEmailWrapper(content, designer, appName);
+  var subject = '☕ New Hospitality Request: ' + bTitle;
+  var plain = 'New hospitality request for: ' + bTitle + ' by ' + bOrganizer;
+  
+  var sent = 0;
+  for (var i = 0; i < recipients.length; i++) {
+    var rEmail = recipients[i].email || '';
+    if (!rEmail) continue;
+    try {
+      GmailApp.sendEmail(rEmail, subject, plain,
+        { htmlBody: htmlBody, name: 'College of Nursing - Room Booking' });
+      Logger.log('✅ Hospitality request sent to ' + (recipients[i].role || '?') + ': ' + rEmail);
+      sent++;
+    } catch(e) {
+      Logger.log('❌ Hospitality request failed to ' + rEmail + ': ' + e.toString());
+    }
+  }
+  
+  if (sent === 0) {
+    Logger.log('⚠️ No hospitality request emails were sent. Trying fallback...');
+    try {
+      GmailApp.sendEmail(Session.getActiveUser().getEmail(), subject, plain,
+        { htmlBody: htmlBody, name: 'College of Nursing - Room Booking' });
+      Logger.log('✅ Hospitality request fallback email sent to script owner');
+    } catch(e) {
+      Logger.log('❌ Hospitality request fallback also failed: ' + e.toString());
+    }
+  }
+  
+  return ContentService.createTextOutput(JSON.stringify({success: true, sent: sent}));
+}
+
+// =============================================
+// 6. Reminder Email
+// =============================================
+function sendReminderEmail(data) {
+  var booking = data.booking || {};
+  var recipient = data.recipient || {};
+  var calendarLink = data.calendarLink || '#';
+  var designer = data.designer;
+  var appName = data.appName;
+  
+  var rName = safeVal(recipient, ['name', 'full_name'], 'there');
+  var rEmail = safeVal(recipient, ['email'], '');
+  var bTitle = safeVal(booking, ['title'], 'Meeting');
+  var bRoomName = safeVal(booking, ['roomName', 'room_name'], 'Room');
+  var bStartTime = safeVal(booking, ['startTime', 'start_time'], '');
+  var bEndTime = safeVal(booking, ['endTime', 'end_time'], '');
+  
+  var displayStart = smartFormat(bStartTime, 'time');
+  var displayEnd = smartFormat(bEndTime, 'time');
+
+  var content = '' +
+    '<div style="background:linear-gradient(135deg,#D97706 0%,#F59E0B 50%,#FBBF24 100%);padding:48px 36px;text-align:center;">' +
+    '  <h1 style="color:#ffffff;font-size:26px;font-weight:800;margin:0 0 8px;">Meeting Reminder</h1>' +
+    '  <p style="color:rgba(255,255,255,0.9);font-size:14px;margin:0;">Your meeting starts soon</p>' +
+    '</div>' +
+    '<div style="padding:32px 36px 0;">' +
+    '  <p style="font-size:15px;color:#334155;margin:0;">Hello <strong>' + rName + '</strong>,</p>' +
+    '</div>' +
+    '<div style="padding:20px 36px;">' +
+    '  <div style="background:#fffbeb;border-radius:16px;border:2px solid #fde68a;overflow:hidden;">' +
+    '    <table cellpadding="0" cellspacing="0" width="100%">' +
+    getDetailRow('&#128204;', 'Meeting', bTitle, '#D97706') +
+    getDetailRow('&#127970;', 'Room', bRoomName, '#6366F1') +
+    getDetailRow('&#128336;', 'Time', (displayStart || bStartTime) + ' — ' + (displayEnd || bEndTime), '#3B82F6') +
+    '    </table>' +
+    '  </div>' +
+    '</div>' +
+    '<div style="height:24px;"></div>';
+  
+  var htmlBody = getEmailWrapper(content, designer, appName);
+  
+  if (rEmail) {
+    try {
+      GmailApp.sendEmail(rEmail,
+        '⏰ Reminder: ' + bTitle,
+        'Meeting reminder: ' + bTitle,
+        { htmlBody: htmlBody, name: 'College of Nursing - Room Booking' }
+      );
+      Logger.log('✅ Reminder sent to: ' + rEmail);
+    } catch(e) {
+      Logger.log('❌ Reminder failed: ' + e.toString());
+    }
+  }
+  
+  return ContentService.createTextOutput(JSON.stringify({success: true}));
+}
+// =============================================
+// 7. Booking Approval Request (to admins/managers)
+// =============================================
+function sendBookingApprovalRequestEmail(data) {
+  var booking = data.booking || {};
+  var recipients = data.recipients || [];
+  var designer = data.designer;
+  var appName = data.appName;
+
+  var bTitle = safeVal(booking, ['title'], 'Meeting');
+  var bDesc = safeVal(booking, ['description'], '');
+  var bRoomName = safeVal(booking, ['roomName', 'room_name'], 'Room');
+  var bRoomLocation = safeVal(booking, ['room_location', 'roomLocation'], '');
+  var bDate = safeVal(booking, ['booking_date', 'date'], '');
+  var bStartTime = safeVal(booking, ['start_time', 'startTime'], '');
+  var bEndTime = safeVal(booking, ['end_time', 'endTime'], '');
+  var bAttendees = safeVal(booking, ['attendees_count', 'attendeesCount'], '1');
+  var bOrganizer = safeVal(booking, ['organizerName', 'organizer_name', 'booker_name'], 'Someone');
+  var bOrgEmail = safeVal(booking, ['organizerEmail', 'organizer_email', 'booker_email'], '');
+  var bHospitality = booking.hospitality_requested;
+  var bHospDetails = safeVal(booking, ['hospitality_details'], '');
+
+  Logger.log('sendBookingApprovalRequestEmail - ' + recipients.length + ' approvers for: ' + bTitle);
+
+  var content = '' +
+    '<div style="background:linear-gradient(135deg,#D97706 0%,#F59E0B 50%,#FBBF24 100%);padding:48px 36px;text-align:center;">' +
+    '  <div style="width:72px;height:72px;background:rgba(255,255,255,0.2);border-radius:50%;margin:0 auto 18px;line-height:72px;"><span style="font-size:34px;">&#9203;</span></div>' +
+    '  <h1 style="color:#ffffff;font-size:26px;font-weight:800;margin:0 0 8px;">Booking Approval Required</h1>' +
+    '  <p style="color:rgba(255,255,255,0.9);font-size:14px;margin:0;">A new booking request needs your review</p>' +
+    '</div>' +
+    '<div style="padding:32px 36px 0;">' +
+    '  <p style="font-size:14px;color:#64748b;margin:0;">A booking has been submitted for a room that requires approval. Please review and decide:</p>' +
+    '</div>' +
+    '<div style="padding:20px 36px;">' +
+    '  <div style="background:#f8fafc;border-radius:16px;border:1px solid #e2e8f0;overflow:hidden;">' +
+    '    <table cellpadding="0" cellspacing="0" width="100%">' +
+    getDetailRow('&#128204;', 'Meeting', bTitle, '#D97706') +
+    (bDesc ? getDetailRow('&#128221;', 'Description', bDesc, '#64748b') : '') +
+    getDetailRow('&#127970;', 'Room', bRoomName + (bRoomLocation ? ' — ' + bRoomLocation : ''), '#6366F1') +
+    getDetailRow('&#128197;', 'Date', smartFormat(bDate, 'date') || bDate, '#F59E0B') +
+    getDetailRow('&#128336;', 'Time', (smartFormat(bStartTime, 'time') || bStartTime) + ' — ' + (smartFormat(bEndTime, 'time') || bEndTime), '#3B82F6') +
+    getDetailRow('&#128101;', 'Attendees', bAttendees + ' people', '#10B981') +
+    getDetailRow('&#128100;', 'Requested By', bOrganizer + (bOrgEmail ? ' (' + bOrgEmail + ')' : ''), '#8B5CF6') +
+    (bHospitality ? getDetailRow('&#9749;', 'Hospitality', bHospDetails || 'Requested', '#D97706') : '') +
+    '    </table>' +
+    '  </div>' +
+    '</div>' +
+    '<div style="text-align:center;padding:20px 36px 32px;">' +
+    '  <p style="font-size:13px;color:#64748b;margin-bottom:14px;">Please log in to the system to approve or reject this booking.</p>' +
+    '  <p style="font-size:11px;color:#94a3b8;">Only administrators and managers can approve bookings.</p>' +
+    '</div>';
+
+  var htmlBody = getEmailWrapper(content, designer, appName);
+  var subject = '⏳ Booking Approval Required: ' + bTitle;
+  var plain = 'A booking by ' + bOrganizer + ' for ' + bRoomName + ' on ' + bDate + ' requires your approval.';
+
+  var sent = 0;
+  for (var i = 0; i < recipients.length; i++) {
+    var rEmail = recipients[i].email || '';
+    if (!rEmail) continue;
+    try {
+      GmailApp.sendEmail(rEmail, subject, plain,
+        { htmlBody: htmlBody, name: 'College of Nursing - Room Booking' });
+      Logger.log('✅ Approval request sent to ' + (recipients[i].role || '?') + ': ' + rEmail);
+      sent++;
+    } catch(e) {
+      Logger.log('❌ Approval request failed to ' + rEmail + ': ' + e.toString());
+    }
+  }
+
+  if (sent === 0) {
+    Logger.log('⚠️ No approval request emails sent. Trying fallback...');
+    try {
+      GmailApp.sendEmail(Session.getActiveUser().getEmail(), subject, plain,
+        { htmlBody: htmlBody, name: 'College of Nursing - Room Booking' });
+      Logger.log('✅ Approval request fallback sent to script owner');
+    } catch(e) {
+      Logger.log('❌ Approval request fallback failed: ' + e.toString());
+    }
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({success: true, sent: sent}));
+}
+
+// =============================================
+// 8. Booking Approval Update (to booker — approved/rejected/pending)
+// =============================================
+function sendBookingApprovalUpdateEmail(data) {
+  var booking = data.booking || {};
+  var status = data.status || 'pending';
+  var handledBy = data.handledBy || '';
+  var notes = data.notes || '';
+  var calendarLink = data.calendarLink || '';
+  var designer = data.designer;
+  var appName = data.appName;
+
+  var bTitle = safeVal(booking, ['title'], 'Meeting');
+  var bRoomName = safeVal(booking, ['roomName', 'room_name'], 'Room');
+  var bRoomLocation = safeVal(booking, ['room_location', 'roomLocation'], '');
+  var bDate = safeVal(booking, ['booking_date', 'date'], '');
+  var bStartTime = safeVal(booking, ['start_time', 'startTime'], '');
+  var bEndTime = safeVal(booking, ['end_time', 'endTime'], '');
+  var bBookerName = safeVal(booking, ['booker_name', 'organizer_name', 'organizerName'], 'there');
+  var bBookerEmail = safeVal(booking, ['booker_email', 'organizer_email', 'organizerEmail'], '');
+  var bAttendees = safeVal(booking, ['attendees_count', 'attendeesCount'], '');
+
+  var displayDate = smartFormat(bDate, 'date');
+  var displayStart = smartFormat(bStartTime, 'time');
+  var displayEnd = smartFormat(bEndTime, 'time');
+
+  Logger.log('sendBookingApprovalUpdateEmail - Status: ' + status + ', To: ' + bBookerEmail);
+
+  var statusConfig = {
+    pending:  { emoji: '&#9203;',    title: 'Booking Submitted for Approval', subtitle: 'Your booking is awaiting administrator review.', gradient: 'linear-gradient(135deg,#D97706,#F59E0B,#FBBF24)', color: '#D97706' },
+    approved: { emoji: '&#10004;',   title: 'Booking Approved!',              subtitle: 'Your booking has been approved.',                gradient: 'linear-gradient(135deg,#059669,#10B981,#34D399)', color: '#059669' },
+    rejected: { emoji: '&#128683;',  title: 'Booking Rejected',               subtitle: 'Your booking request was not approved.',         gradient: 'linear-gradient(135deg,#DC2626,#EF4444,#F87171)', color: '#DC2626' }
+  };
+  var cfg = statusConfig[status] || statusConfig.pending;
+
+  var ctaButton = '';
+  if (status === 'approved' && calendarLink) {
+    ctaButton =
+      '<div style="text-align:center;padding:8px 36px 20px;">' +
+      '  <a href="' + calendarLink + '" target="_blank" style="display:inline-block;background:' + cfg.color + ';color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-size:13px;font-weight:600;">📅 Add to Google Calendar</a>' +
+      '</div>';
+  }
+
+  var content = '' +
+    '<div style="background:' + cfg.gradient + ';padding:48px 36px;text-align:center;">' +
+    '  <div style="width:72px;height:72px;background:rgba(255,255,255,0.2);border-radius:50%;margin:0 auto 18px;line-height:72px;"><span style="font-size:34px;">' + cfg.emoji + '</span></div>' +
+    '  <h1 style="color:#ffffff;font-size:26px;font-weight:800;margin:0 0 8px;">' + cfg.title + '</h1>' +
+    '  <p style="color:rgba(255,255,255,0.85);font-size:14px;margin:0;">' + cfg.subtitle + '</p>' +
+    '</div>' +
+    '<div style="padding:32px 36px 0;">' +
+    '  <p style="font-size:15px;color:#334155;margin:0;">Hello <strong style="color:' + cfg.color + ';">' + bBookerName + '</strong>,</p>' +
+    '</div>' +
+    '<div style="padding:20px 36px;">' +
+    '  <div style="background:#f8fafc;border-radius:16px;border:1px solid #e2e8f0;overflow:hidden;">' +
+    '    <table cellpadding="0" cellspacing="0" width="100%">' +
+    getDetailRow('&#128204;', 'Meeting', bTitle, cfg.color) +
+    getDetailRow('&#127970;', 'Room', bRoomName + (bRoomLocation ? ' — ' + bRoomLocation : ''), '#6366F1') +
+    getDetailRow('&#128197;', 'Date', displayDate || bDate, '#F59E0B') +
+    getDetailRow('&#128336;', 'Time', (displayStart || bStartTime) + ' — ' + (displayEnd || bEndTime), '#3B82F6') +
+    (bAttendees ? getDetailRow('&#128101;', 'Attendees', bAttendees + ' people', '#10B981') : '') +
+    (handledBy ? getDetailRow('&#128100;', status === 'rejected' ? 'Rejected By' : 'Approved By', handledBy, '#8B5CF6') : '') +
+    (notes ? getDetailRow(
+        status === 'approved' ? '&#9989;' : (status === 'rejected' ? '&#128683;' : '&#128221;'),
+        status === 'approved' ? 'Approval Notes' : (status === 'rejected' ? 'Rejection Reason' : 'Notes'),
+        String(notes), cfg.color
+    ) : '') +
+    '    </table>' +
+    '  </div>' +
+    '</div>' +
+    ctaButton +
+    (status === 'pending'
+      ? '<div style="text-align:center;padding:8px 36px 28px;"><p style="font-size:12px;color:#94a3b8;">You will be notified once a decision has been made.</p></div>'
+      : '<div style="height:24px;"></div>'
+    );
+
+  var htmlBody = getEmailWrapper(content, designer, appName);
+  var subject = (status === 'pending' ? '⏳ Pending Approval' : (status === 'approved' ? '✅ Booking Approved' : '🚫 Booking Rejected')) + ': ' + bTitle;
+  var plain = cfg.title + ' for: ' + bTitle;
+
+  if (bBookerEmail) {
+    try {
+      GmailApp.sendEmail(bBookerEmail, subject, plain,
+        { htmlBody: htmlBody, name: 'College of Nursing - Room Booking' });
+      Logger.log('✅ Booking approval update (' + status + ') sent to: ' + bBookerEmail);
+    } catch(e) {
+      Logger.log('❌ Booking approval update email failed to ' + bBookerEmail + ': ' + e.toString());
+    }
+  } else {
+    Logger.log('⚠️ No booker email for booking approval update');
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({success: true, status: status}));
+}

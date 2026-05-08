@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Bookings | College of Nursing Room Booking</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+	<script>
+        (function(){
+            var v = new Date().getTime();
+            ['css/styles.css'].forEach(function(f){
+                var link = document.createElement('link');
+                link.rel = 'stylesheet'; 
+                link.href = f + '?v=' + v;
+                document.head.appendChild(link);
+            });
+        })();
+		
+		
+    </script>
+</head>
+<body>
+    <div class="app-layout" id="appLayout">
+        <div id="sidebarContainer"></div>
+        <main class="main-content">
+            <div id="headerContainer"></div>
+            <div class="content-area">
+                <div class="filters-bar">
+                    <div class="search-box"><input type="text" class="form-control has-icon" id="searchInput" placeholder="Search..."><span class="input-icon">🔍</span></div>
+                    <select class="form-control form-select" id="sortOrder" style="max-width:200px;" onchange="renderB()">
+                        <option value="nearest">📅 Nearest First</option>
+                        <option value="newest">🆕 Newest Created</option>
+                        <option value="oldest">📜 Oldest Created</option>
+                    </select>
+                    <button class="filter-chip active" onclick="setF('all',this)">All</button>
+                    <button class="filter-chip" onclick="setF('confirmed',this)">Confirmed</button>
+                    <button class="filter-chip" onclick="setF('pending',this)">⏳ Pending</button>
+                    <button class="filter-chip" onclick="setF('extended',this)">Extended</button>
+                    <button class="filter-chip" onclick="setF('cancelled',this)">Cancelled</button>
+                    <button class="filter-chip" onclick="setF('rejected',this)">Rejected</button>
+                    <button class="btn btn-sm btn-ghost" id="togglePastBtn" onclick="togglePast()" style="border:1.5px dashed var(--gray-300);color:var(--text-muted);gap:5px;display:flex;align-items:center;">
+                        <span id="togglePastIcon">🕰️</span> <span id="togglePastLabel">Show Past</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary" onclick="doExp()">Export</button>
+                </div>
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title"><span class="card-icon">📋</span> My Bookings</h3>
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            <span class="badge badge-info" id="bookingsCount">0</span>
+                            <a href="book-room.html" class="btn btn-sm btn-primary">+ New Booking</a>
+                        </div>
+                    </div>
+                    <div class="card-body" id="bContainer"><div class="skeleton skeleton-text"></div></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Extend Modal -->
+    <div class="modal-overlay" id="extendModal">
+        <div class="modal modal-sm">
+            <div class="modal-header"><h3 class="modal-title">Extend Booking</h3><button class="modal-close" onclick="Modal.hide('extendModal')">&times;</button></div>
+            <div class="modal-body"><div class="form-group"><label class="form-label">New End Time</label><select class="form-control form-select" id="newEndTime"></select></div></div>
+            <div class="modal-footer"><button class="btn btn-secondary" onclick="Modal.hide('extendModal')">Cancel</button><button class="btn btn-primary" id="extendBtn" onclick="doExtend()">Extend</button></div>
+        </div>
+    </div>
+
+    <!-- Details Modal -->
+    <div class="modal-overlay" id="detailsModal">
+        <div class="modal"><div class="modal-header"><h3 class="modal-title">📋 Booking Details</h3><button class="modal-close" onclick="Modal.hide('detailsModal')">&times;</button></div>
+        <div class="modal-body" id="detailsContent"></div></div>
+    </div>
+
+    <script>
+        let currentProfile=null, allB=[], cFilter='all', extId=null, showPast=false;
+
+        document.addEventListener('DOMContentLoaded', async()=>{
+            const r=await initProtectedPage('my-bookings','My Bookings','Manage your reservations');
+            if(!r)return; currentProfile=r.profile; await loadB();
+            document.getElementById('searchInput').addEventListener('input', Utils.debounce(renderB,300));
+        });
+
+        async function loadB(){
+            const{data,error}=await getSupabase().rpc('get_my_bookings_v2');
+            if(error){console.error('My bookings error:',error);allB=[];}else allB=data||[];
+            renderB();
+        }
+
+        function setF(s,btn){cFilter=s;document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));if(btn)btn.classList.add('active');renderB();}
+
+        function togglePast() {
+            showPast = !showPast;
+            var btn = document.getElementById('togglePastBtn');
+            var icon = document.getElementById('togglePastIcon');
+            var label = document.getElementById('togglePastLabel');
+            if (showPast) {
+                btn.style.borderColor = 'var(--primary)';
+                btn.style.color = 'var(--primary)';
+                btn.style.background = 'var(--primary-light, #EEF2FF)';
+                icon.textContent = '📅';
+                label.textContent = 'Show Upcoming';
+            } else {
+                btn.style.borderColor = 'var(--gray-300)';
+                btn.style.color = 'var(--text-muted)';
+                btn.style.background = '';
+                icon.textContent = '🕰️';
+                label.textContent = 'Show Past';
+            }
+            renderB();
+        }
+
+        function renderB(){
+            const search=document.getElementById('searchInput').value.toLowerCase();
+            const sortOrder=document.getElementById('sortOrder').value;
+            let f=[...allB];
+            
+            const today = Utils.getTodayDate();
+            const nowTime = Utils.getCurrentTime();
+
+            // Show past or upcoming based on toggle
+            if (!showPast) {
+                f = f.filter(function(b) {
+                    return b.booking_date >= today;
+                });
+            } else {
+                f = f.filter(function(b) {
+                    return b.booking_date < today;
+                });
+            }
+
+            if(cFilter!=='all') f=f.filter(b=>b.status===cFilter);
+            
+            if(search) f=f.filter(b=>(b.title||'').toLowerCase().includes(search)||(b.room_name||'').toLowerCase().includes(search));
+            
+            // Sort: nearest first by default
+            f.sort(function(a, b) {
+                if (a.booking_date !== b.booking_date) return a.booking_date.localeCompare(b.booking_date);
+                return (a.start_time || '').localeCompare(b.start_time || '');
+            });
+            if(sortOrder === 'newest'){
+                f.sort(function(a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });
+            } else if(sortOrder === 'oldest'){
+                f.sort(function(a, b) { return (a.created_at || '').localeCompare(b.created_at || ''); });
+            }
+            
+            document.getElementById('bookingsCount').textContent = f.length + ' bookings';
+            const c=document.getElementById('bContainer');
+            if(!f.length){c.innerHTML='<div class="empty-state"><h4>No bookings found</h4><a href="book-room.html" class="btn btn-primary btn-sm mt-12">+ Book a Room</a></div>';return;}
+            
+            c.innerHTML='<div class="table-container"><table class="data-table"><thead><tr>' +
+                '<th>Title</th><th>Room</th><th>Date</th><th>Time</th><th>Type</th><th>Hospitality</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+                f.map(function(b) {
+                    var isToday = b.booking_date === today;
+                    var isPastDay = b.booking_date < today;
+                    // Ended = past day, OR today with time passed, OR cancelled
+                    var isEnded = b.status === 'cancelled' || isPastDay || (isToday && b.end_time <= nowTime);
+                    var dateStyle = isToday && !isEnded ? 'color:var(--primary);font-weight:700;' : '';
+                    var rowClass = b.status === 'cancelled' ? ' row-cancelled' : (isEnded ? ' row-expired' : '');
+
+                    return '<tr class="stagger-item' + rowClass + '">' +
+                        '<td><strong style="cursor:pointer;color:var(--primary);" onclick="showDetails(\'' + b.id + '\')">' + Utils.escapeHtml(b.title) + '</strong>' +
+                        (isToday && !isEnded ? ' <span class="badge badge-primary" style="font-size:.6rem;">Today</span>' : '') +
+                        (isEnded && b.status !== 'cancelled' ? ' <span class="badge badge-secondary" style="font-size:.6rem;">Ended</span>' : '') +
+                        '</td>' +
+                        '<td><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:' + (b.room_color||'#6366F1') + ';margin-right:5px;"></span>' + Utils.escapeHtml(b.room_name||'') + '</td>' +
+                        '<td style="' + dateStyle + '">' + Utils.formatDateShort(b.booking_date) + '</td>' +
+                        '<td>' + Utils.formatTime(b.start_time) + '-' + Utils.formatTime(b.end_time) + '</td>' +
+                        '<td>' + (b.recurrence_type && b.recurrence_type!=='none' ? '<span class="badge badge-primary">🔄 ' + b.recurrence_type + '</span>' : '<span class="badge badge-secondary">Single</span>') + '</td>' +
+                        '<td>' + (b.hospitality_requested ? Utils.getHospitalityBadge(b.hospitality_status) : '-') + '</td>' +
+                        '<td>' + Utils.getStatusBadge(b.status) + '</td>' +
+                        '<td><div style="display:flex;gap:4px;">' +
+                            '<button class="btn btn-xs btn-ghost" onclick="showDetails(\'' + b.id + '\')" title="Details">👁</button>' +
+                            (!isEnded ?
+                                '<button class="btn btn-xs btn-outline-primary" onclick="openExt(\'' + b.id + '\',\'' + b.end_time + '\')" title="Extend">⏰</button>' +
+                                '<button class="btn btn-xs btn-outline-danger" onclick="cancelBooking(\'' + b.id + '\',\'' + Utils.escapeHtml(b.title).replace(/'/g, "\\'") + '\')" title="Cancel">🗑</button>' +
+                                '<a href="' + Utils.generateGoogleCalendarLink({title:b.title,booking_date:b.booking_date,start_time:b.start_time,end_time:b.end_time,room_name:b.room_name}) + '" target="_blank" class="btn btn-xs btn-ghost" title="Add to Calendar">📅</a>'
+                            : '') +
+                        '</div></td></tr>';
+                }).join('') + '</tbody></table></div>';
+        }
+
+        function showDetails(id){
+            const b=allB.find(x=>x.id===id);if(!b)return;
+            document.getElementById('detailsContent').innerHTML=
+                '<div style="max-width:500px;margin:0 auto;">' +
+                    '<div class="booking-detail-row"><div class="booking-detail-icon">📌</div><div class="booking-detail-content"><div class="booking-detail-label">Title</div><div class="booking-detail-value">' + Utils.escapeHtml(b.title) + '</div></div></div>' +
+                    (b.description ? '<div class="booking-detail-row"><div class="booking-detail-icon">📝</div><div class="booking-detail-content"><div class="booking-detail-label">Description</div><div class="booking-detail-value">' + Utils.escapeHtml(b.description) + '</div></div></div>' : '') +
+                    '<div class="booking-detail-row"><div class="booking-detail-icon">🏢</div><div class="booking-detail-content"><div class="booking-detail-label">Room</div><div class="booking-detail-value">' + Utils.escapeHtml(b.room_name||'') + ' — ' + Utils.escapeHtml(b.room_location||'') + '</div></div></div>' +
+                    '<div class="booking-detail-row"><div class="booking-detail-icon">📅</div><div class="booking-detail-content"><div class="booking-detail-label">Date</div><div class="booking-detail-value">' + Utils.formatDate(b.booking_date) + '</div></div></div>' +
+                    '<div class="booking-detail-row"><div class="booking-detail-icon">🕐</div><div class="booking-detail-content"><div class="booking-detail-label">Time</div><div class="booking-detail-value">' + Utils.formatTime(b.start_time) + ' — ' + Utils.formatTime(b.end_time) + (b.original_end_time ? ' <span class="badge badge-info">Extended from ' + Utils.formatTime(b.original_end_time) + '</span>' : '') + '</div></div></div>' +
+                    '<div class="booking-detail-row"><div class="booking-detail-icon">👥</div><div class="booking-detail-content"><div class="booking-detail-label">Attendees</div><div class="booking-detail-value">' + (b.attendees_count||1) + ' people</div></div></div>' +
+                    '<div class="booking-detail-row"><div class="booking-detail-icon">📊</div><div class="booking-detail-content"><div class="booking-detail-label">Status</div><div class="booking-detail-value">' + Utils.getStatusBadge(b.status) + '</div></div></div>' +
+                    (b.recurrence_type && b.recurrence_type!=='none' ? '<div class="booking-detail-row"><div class="booking-detail-icon" style="background:#F3E8FF;color:#7C3AED;">🔄</div><div class="booking-detail-content"><div class="booking-detail-label">Recurring</div><div class="booking-detail-value">' + b.recurrence_type + '</div></div></div>' : '') +
+                    (b.hospitality_requested ? '<div class="booking-detail-row"><div class="booking-detail-icon" style="background:var(--warning-light);color:var(--warning);">☕</div><div class="booking-detail-content"><div class="booking-detail-label">Hospitality</div><div class="booking-detail-value">' + Utils.getHospitalityBadge(b.hospitality_status) + '<br><span class="fs-sm text-muted">' + Utils.escapeHtml(b.hospitality_details||'') + '</span></div></div></div>' : '') +
+                    (b.notes ? '<div class="booking-detail-row"><div class="booking-detail-icon">💬</div><div class="booking-detail-content"><div class="booking-detail-label">Notes</div><div class="booking-detail-value">' + Utils.escapeHtml(b.notes) + '</div></div></div>' : '') +
+                    '<div class="booking-detail-row"><div class="booking-detail-icon">🕐</div><div class="booking-detail-content"><div class="booking-detail-label">Created</div><div class="booking-detail-value">' + Utils.formatRelativeTime(b.created_at) + '</div></div></div>' +
+                '</div>';
+            Modal.show('detailsModal');
+        }
+
+        // Send cancellation email to all invitees
+        function cancelBooking(id, title) {
+            var b = allB.find(function(x) { return x.id === id; });
+            var hasActiveHosp = b && b.hospitality_requested && 
+                ['pending', 'approved'].indexOf(b.hospitality_status) !== -1;
+            
+            var msg = 'Are you sure you want to cancel "' + title + '"?\nAll invitees will be notified via email.';
+            if (hasActiveHosp) {
+                msg += '\n\n⚠️ Note: Active hospitality (' + b.hospitality_status + ') will also be cancelled.';
+            }
+
+            Modal.confirmWithReason(
+                'Cancel Booking',
+                msg,
+                APP_CONFIG.cancellationReasons.booking,
+                async function(reason) {
+                    Loading.show('Cancelling booking...');
+                    try {
+                        var res = await getSupabase().rpc('cancel_booking', {
+                            p_booking_id: id,
+                            p_reason: reason || 'Cancelled by user'
+                        });
+
+                        Loading.hide();
+
+                        var data = res.data;
+                        if (data && data.success) {
+                            Toast.success('Done', data.message);
+
+                            if (b) {
+                                try {
+                                    // Send cancellation to ALL parties (booker + invitees + approvers if hospitality)
+                                    await EmailService.sendCancellationToAllParties({
+                                        title: b.title,
+                                        room_name: b.room_name,
+                                        booking_date: b.booking_date,
+                                        start_time: b.start_time,
+                                        end_time: b.end_time,
+                                        reason: reason || 'Cancelled',
+                                        booker_email: b.booker_email || currentProfile.email,
+                                        booker_name: b.booker_name || currentProfile.full_name,
+                                        hospitality_requested: b.hospitality_requested
+                                    }, id, currentProfile.full_name);
+
+                                    // If hospitality was active, also send hospitality update to all
+                                    if (hasActiveHosp) {
+                                        await EmailService.sendHospitalityUpdateToAll({
+                                            title: b.title,
+                                            booker_name: b.booker_name || currentProfile.full_name,
+                                            booker_email: b.booker_email || currentProfile.email,
+                                            room_name: b.room_name,
+                                            booking_date: b.booking_date,
+                                            start_time: b.start_time,
+                                            end_time: b.end_time,
+                                            hospitality_details: b.hospitality_details
+                                        }, 'cancelled', currentProfile.full_name, 'Booking cancelled');
+                                    }
+                                } catch (e) {
+                                    console.warn('[Email] Cancellation notification failed:', e);
+                                }
+                            }
+
+                            await loadB();
+                        } else {
+                            Toast.error('Error', (data && data.message) ? data.message : 'Failed to cancel');
+                        }
+                    } catch (err) {
+                        Loading.hide();
+                        Toast.error('Error', err.message || 'An error occurred');
+                    }
+                },
+                { type: 'danger', confirmText: 'Cancel Booking', cancelText: 'Keep' }
+            );
+        }
+
+        function openExt(id, curEnd) {
+            extId = id;
+            var s = document.getElementById('newEndTime');
+            s.innerHTML = '<option value="">Select new end time</option>';
+            var slots = Utils.generateTimeSlots();
+            for (var i = 0; i < slots.length; i++) {
+                if (slots[i].value > curEnd) {
+                    s.add(new Option(slots[i].label, slots[i].value));
+                }
+            }
+            Modal.show('extendModal');
+        }
+
+        async function doExtend() {
+            var ne = document.getElementById('newEndTime').value;
+            if (!ne) { Toast.warning('Required', 'Select a new end time'); return; }
+            if (!Security.rateLimit('extend_' + extId, 3000)) {
+                Toast.warning('Please Wait', 'Processing...');
+                return;
+            }
+            var btn = document.getElementById('extendBtn');
+            Loading.buttonStart(btn, 'Extending...');
+            try {
+                var result = await getSupabase().rpc('extend_booking', { p_booking_id: extId, p_new_end_time: ne });
+                Loading.buttonStop(btn);
+                if (result.data && result.data.success) {
+                    Toast.success('Done', result.data.message || 'Booking extended');
+                    Modal.hide('extendModal');
+                    await loadB();
+                } else {
+                    Toast.error('Error', (result.data && result.data.message) || 'Failed to extend');
+                }
+            } catch (err) {
+                Loading.buttonStop(btn);
+                Toast.error('Error', err.message || 'Failed');
+            }
+        }
+
+        function doExp() {
+            if (!allB.length) { Toast.warning('Empty', 'No data to export'); return; }
+            Utils.exportToCSV(allB.map(function(b) {
+                return {
+                    Title: b.title,
+                    Room: b.room_name,
+                    Date: b.booking_date,
+                    From: b.start_time,
+                    To: b.end_time,
+                    Type: b.recurrence_type || 'single',
+                    Hospitality: b.hospitality_requested ? b.hospitality_status : 'N/A',
+                    Status: b.status,
+                    Created: b.created_at
+                };
+            }), 'my-bookings.csv');
+            Toast.success('Exported', 'File downloaded');
+        }
+    </script>
+</body>
+</html>

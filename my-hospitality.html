@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Hospitality | College of Nursing Room Booking</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="icon" href="https://www.squ.edu.om/Portals/24/SRC/nur_logo.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+	<script>
+        (function(){
+            var v = new Date().getTime();
+            ['css/styles.css'].forEach(function(f){
+                var link = document.createElement('link');
+                link.rel = 'stylesheet'; 
+                link.href = f + '?v=' + v;
+                document.head.appendChild(link);
+            });
+        })();
+		
+		
+    </script>
+</head>
+<body>
+    <div class="app-layout" id="appLayout">
+        <div id="sidebarContainer"></div>
+        <main class="main-content">
+            <div id="headerContainer"></div>
+            <div class="content-area">
+                <!-- Stats -->
+                <div class="stats-grid" id="hospStats">
+                    <div class="stat-card skeleton skeleton-card"></div>
+                    <div class="stat-card skeleton skeleton-card"></div>
+                    <div class="stat-card skeleton skeleton-card"></div>
+                    <div class="stat-card skeleton skeleton-card"></div>
+                </div>
+
+                <!-- Filters -->
+                <div class="filters-bar">
+                    <button class="filter-chip active" onclick="filterH('all',this)">All</button>
+                    <button class="filter-chip" onclick="filterH('pending',this)">⏳ Pending</button>
+                    <button class="filter-chip" onclick="filterH('approved',this)">✅ Approved</button>
+                    <button class="filter-chip" onclick="filterH('delivered',this)">🎉 Delivered</button>
+                    <button class="filter-chip" onclick="filterH('rejected',this)">🚫 Rejected</button>
+                    <button class="filter-chip" onclick="filterH('cancelled',this)">✕ Cancelled</button>
+                </div>
+
+                <!-- Requests List -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title"><span class="card-icon">☕</span> My Hospitality Requests</h3>
+                        <span class="badge badge-info" id="hCount">0</span>
+                    </div>
+                    <div class="card-body" id="hContainer">
+                        <div style="text-align:center;padding:40px;"><div class="spinner"></div></div>
+                    </div>
+                </div>
+
+                <!-- Timeline -->
+                <div class="card mt-24">
+                    <div class="card-header">
+                        <h3 class="card-title"><span class="card-icon">📊</span> Request Status Overview</h3>
+                    </div>
+                    <div class="card-body" id="statusOverview"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Detail Modal -->
+    <div class="modal-overlay" id="hospDetailModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">☕ Hospitality Details</h3>
+                <button class="modal-close" onclick="Modal.hide('hospDetailModal')">&times;</button>
+            </div>
+            <div class="modal-body" id="hospDetailContent"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentProfile = null, allReqs = [], hFilter = 'all';
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const r = await initProtectedPage('my-hospitality', 'My Hospitality', 'Track your hospitality requests');
+            if (!r) return;
+            currentProfile = r.profile;
+            await loadMyHospitality();
+            RealtimeManager.subscribeToBookings(() => loadMyHospitality());
+        });
+
+        async function loadMyHospitality() {
+            const { data, error } = await getSupabase().rpc('get_my_hospitality_requests');
+            if (error) { console.error('Error:', error); allReqs = []; }
+            else allReqs = data || [];
+            renderStats();
+            renderH();
+            renderOverview();
+        }
+
+        function renderStats() {
+            var total = allReqs.length;
+            var pending = allReqs.filter(r => r.hospitality_status === 'pending').length;
+            var approved = allReqs.filter(r => r.hospitality_status === 'approved').length;
+            var delivered = allReqs.filter(r => r.hospitality_status === 'delivered').length;
+            var rejected = allReqs.filter(r => r.hospitality_status === 'rejected').length;
+
+            document.getElementById('hospStats').innerHTML =
+                '<div class="stat-card stat-primary stagger-item"><div class="stat-info-content"><div class="stat-label">Total Requests</div><div class="stat-value">' + total + '</div></div><div class="stat-icon">☕</div></div>' +
+                '<div class="stat-card stat-warning stagger-item"><div class="stat-info-content"><div class="stat-label">Pending</div><div class="stat-value">' + pending + '</div></div><div class="stat-icon">⏳</div></div>' +
+                '<div class="stat-card stat-success stagger-item"><div class="stat-info-content"><div class="stat-label">Approved</div><div class="stat-value">' + approved + '</div></div><div class="stat-icon">✅</div></div>' +
+                '<div class="stat-card stat-info stagger-item"><div class="stat-info-content"><div class="stat-label">Delivered</div><div class="stat-value">' + delivered + '</div></div><div class="stat-icon">🎉</div></div>';
+        }
+
+        function filterH(s, btn) {
+            hFilter = s;
+            document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+            renderH();
+        }
+
+        function renderH() {
+            var f = allReqs.slice();
+            if (hFilter !== 'all') f = f.filter(r => r.hospitality_status === hFilter);
+
+            document.getElementById('hCount').textContent = f.length + ' requests';
+            var c = document.getElementById('hContainer');
+
+            if (!f.length) {
+                c.innerHTML = '<div class="empty-state" style="padding:40px;"><div class="empty-state-icon">☕</div><h4>No hospitality requests</h4>' +
+                    '<p>Your hospitality requests from bookings will appear here.</p>' +
+                    '<a href="book-room.html" class="btn btn-primary btn-sm mt-12">Book a Room</a></div>';
+                return;
+            }
+
+            c.innerHTML = f.map(function(b) {
+                var today = Utils.getTodayDate();
+                var isPast = b.booking_date < today;
+                var canCancel = !isPast && b.status !== 'cancelled' && ['pending', 'approved'].indexOf(b.hospitality_status) !== -1;
+
+                // Status timeline
+                var steps = [
+                    { label: 'Requested', done: true, icon: '📝' },
+                    { label: 'Approved', done: ['approved', 'delivered'].indexOf(b.hospitality_status) !== -1, icon: '✅' },
+                    { label: 'Delivered', done: b.hospitality_status === 'delivered', icon: '🎉' }
+                ];
+                var isRejected = b.hospitality_status === 'rejected';
+                var isCancelled = b.hospitality_status === 'cancelled';
+
+                var stepsHtml = '';
+                if (!isRejected && !isCancelled) {
+                    stepsHtml = '<div style="display:flex;align-items:center;gap:4px;margin-top:10px;">';
+                    for (var i = 0; i < steps.length; i++) {
+                        var s = steps[i];
+                        stepsHtml += '<div style="display:flex;align-items:center;gap:4px;">' +
+                            '<div style="width:28px;height:28px;border-radius:50%;background:' + (s.done ? 'var(--success)' : 'var(--gray-200)') + ';color:' + (s.done ? '#fff' : 'var(--gray-400)') + ';display:flex;align-items:center;justify-content:center;font-size:.7rem;">' + s.icon + '</div>' +
+                            '<span style="font-size:.7rem;color:' + (s.done ? 'var(--success)' : 'var(--text-muted)') + ';font-weight:' + (s.done ? '600' : '400') + ';">' + s.label + '</span>' +
+                            '</div>';
+                        if (i < steps.length - 1) stepsHtml += '<div style="flex:1;height:2px;background:' + (steps[i + 1].done ? 'var(--success)' : 'var(--gray-200)') + ';margin:0 2px;"></div>';
+                    }
+                    stepsHtml += '</div>';
+                }
+
+                return '<div class="booking-detail-row stagger-item" style="padding:16px 0;align-items:flex-start;">' +
+                    '<div style="width:48px;height:48px;border-radius:var(--radius-md);background:' + (b.room_color || '#6366F1') + '15;color:' + (b.room_color || '#6366F1') + ';display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;">☕</div>' +
+                    '<div style="flex:1;min-width:0;">' +
+                        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+                            '<strong style="font-size:.92rem;color:var(--gray-900);cursor:pointer;" onclick="showHospDetail(\'' + b.id + '\')">' + Utils.escapeHtml(b.title) + '</strong>' +
+                            Utils.getHospitalityBadge(b.hospitality_status) +
+                            (isPast ? '<span class="badge badge-secondary">Past</span>' : '') +
+                        '</div>' +
+                        '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px;">' +
+                            '<span style="font-size:.78rem;color:var(--text-secondary);">🏢 ' + Utils.escapeHtml(b.room_name || '') + '</span>' +
+                            '<span style="font-size:.78rem;color:var(--text-secondary);">📅 ' + Utils.formatDateShort(b.booking_date) + '</span>' +
+                            '<span style="font-size:.78rem;color:var(--text-secondary);">⏰ ' + Utils.formatTime(b.start_time) + ' - ' + Utils.formatTime(b.end_time) + '</span>' +
+                        '</div>' +
+                        (b.hospitality_details ? '<div style="margin-top:6px;padding:8px 12px;background:var(--gray-50);border-radius:var(--radius-sm);font-size:.82rem;color:var(--text-secondary);">📋 ' + Utils.escapeHtml(b.hospitality_details) + '</div>' : '') +
+                        stepsHtml +
+                        (isRejected ? '<div style="margin-top:8px;padding:8px 12px;background:var(--danger-light);border-radius:var(--radius-sm);font-size:.82rem;color:#DC2626;">🚫 Request was rejected' + (b.hospitality_notes ? ': ' + Utils.escapeHtml(b.hospitality_notes) : '') + '</div>' : '') +
+                        (isCancelled ? '<div style="margin-top:8px;padding:8px 12px;background:var(--danger-light);border-radius:var(--radius-sm);font-size:.82rem;color:#DC2626;">✕ Request was cancelled</div>' : '') +
+                        (b.handler_name ? '<div style="margin-top:4px;font-size:.72rem;color:var(--text-muted);">Handled by: ' + Utils.escapeHtml(b.handler_name) + (b.hospitality_handled_at ? ' • ' + Utils.formatRelativeTime(b.hospitality_handled_at) : '') + '</div>' : '') +
+                    '</div>' +
+                    '<div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0;">' +
+                        '<button class="btn btn-xs btn-ghost" onclick="showHospDetail(\'' + b.id + '\')" title="View Details">👁</button>' +
+                        (canCancel ? '<button class="btn btn-xs btn-outline-danger" onclick="cancelMyHosp(\'' + b.id + '\',\'' + Utils.escapeHtml(b.title).replace(/'/g, "\\'") + '\')" title="Cancel Hospitality">✕</button>' : '') +
+                    '</div>' +
+                '</div>';
+            }).join('');
+        }
+
+        function renderOverview() {
+            var c = document.getElementById('statusOverview');
+            if (!allReqs.length) {
+                c.innerHTML = '<p style="color:var(--text-muted);text-align:center;padding:20px;">No data yet</p>';
+                return;
+            }
+
+            var counts = { pending: 0, approved: 0, delivered: 0, rejected: 0, cancelled: 0 };
+            allReqs.forEach(function(r) { if (counts[r.hospitality_status] !== undefined) counts[r.hospitality_status]++; });
+            var total = allReqs.length;
+
+            var bars = [
+                { key: 'pending', label: 'Pending', color: '#F59E0B' },
+                { key: 'approved', label: 'Approved', color: '#10B981' },
+                { key: 'delivered', label: 'Delivered', color: '#3B82F6' },
+                { key: 'rejected', label: 'Rejected', color: '#EF4444' },
+                { key: 'cancelled', label: 'Cancelled', color: '#6B7280' }
+            ];
+
+            c.innerHTML = '<div style="display:flex;gap:4px;height:32px;border-radius:var(--radius-md);overflow:hidden;margin-bottom:16px;">' +
+                bars.filter(function(b) { return counts[b.key] > 0; }).map(function(b) {
+                    var pct = Math.max(3, Math.round(counts[b.key] / total * 100));
+                    return '<div style="width:' + pct + '%;background:' + b.color + ';display:flex;align-items:center;justify-content:center;color:#fff;font-size:.65rem;font-weight:700;transition:width .4s;">' +
+                        (pct > 8 ? counts[b.key] : '') + '</div>';
+                }).join('') + '</div>' +
+                '<div style="display:flex;flex-wrap:wrap;gap:16px;justify-content:center;">' +
+                bars.map(function(b) {
+                    return '<div style="display:flex;align-items:center;gap:6px;">' +
+                        '<div style="width:12px;height:12px;border-radius:3px;background:' + b.color + ';"></div>' +
+                        '<span style="font-size:.78rem;color:var(--text-secondary);">' + b.label + ': <strong>' + counts[b.key] + '</strong></span>' +
+                    '</div>';
+                }).join('') + '</div>';
+        }
+
+        function showHospDetail(id) {
+            var b = allReqs.find(function(x) { return x.id === id; });
+            if (!b) return;
+
+            document.getElementById('hospDetailContent').innerHTML =
+                '<div style="max-width:500px;margin:0 auto;">' +
+                '<div class="booking-detail-row"><div class="booking-detail-icon">📌</div><div class="booking-detail-content"><div class="booking-detail-label">Meeting</div><div class="booking-detail-value">' + Utils.escapeHtml(b.title) + '</div></div></div>' +
+                '<div class="booking-detail-row"><div class="booking-detail-icon">🏢</div><div class="booking-detail-content"><div class="booking-detail-label">Room</div><div class="booking-detail-value">' + Utils.escapeHtml(b.room_name || '') + '</div></div></div>' +
+                '<div class="booking-detail-row"><div class="booking-detail-icon">📅</div><div class="booking-detail-content"><div class="booking-detail-label">Date</div><div class="booking-detail-value">' + Utils.formatDate(b.booking_date) + '</div></div></div>' +
+                '<div class="booking-detail-row"><div class="booking-detail-icon">⏰</div><div class="booking-detail-content"><div class="booking-detail-label">Time</div><div class="booking-detail-value">' + Utils.formatTime(b.start_time) + ' — ' + Utils.formatTime(b.end_time) + '</div></div></div>' +
+                '<div class="booking-detail-row"><div class="booking-detail-icon" style="background:var(--warning-light);color:var(--warning);">☕</div><div class="booking-detail-content"><div class="booking-detail-label">Hospitality Status</div><div class="booking-detail-value">' + Utils.getHospitalityBadge(b.hospitality_status) + '</div></div></div>' +
+                (b.hospitality_details ? '<div class="booking-detail-row"><div class="booking-detail-icon">📋</div><div class="booking-detail-content"><div class="booking-detail-label">Request Details</div><div class="booking-detail-value">' + Utils.escapeHtml(b.hospitality_details) + '</div></div></div>' : '') +
+                (b.handler_name ? '<div class="booking-detail-row"><div class="booking-detail-icon">👤</div><div class="booking-detail-content"><div class="booking-detail-label">Handled By</div><div class="booking-detail-value">' + Utils.escapeHtml(b.handler_name) + (b.hospitality_handled_at ? '<br><span class="fs-xs text-muted">' + Utils.formatRelativeTime(b.hospitality_handled_at) + '</span>' : '') + '</div></div></div>' : '') +
+                (b.hospitality_notes ? '<div class="booking-detail-row"><div class="booking-detail-icon">💬</div><div class="booking-detail-content"><div class="booking-detail-label">Notes</div><div class="booking-detail-value">' + Utils.escapeHtml(b.hospitality_notes) + '</div></div></div>' : '') +
+                '<div class="booking-detail-row"><div class="booking-detail-icon">📊</div><div class="booking-detail-content"><div class="booking-detail-label">Booking Status</div><div class="booking-detail-value">' + Utils.getStatusBadge(b.status) + '</div></div></div>' +
+                '</div>';
+            Modal.show('hospDetailModal');
+        }
+
+        function cancelMyHosp(id, title) {
+            BookingActions.cancelHospitality(id, title, function() {
+                loadMyHospitality();
+            });
+        }
+    </script>
+</body>
+</html>

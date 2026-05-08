@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book a Room | College of Nursing Room Booking</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="icon" href="https://conferences.squ.edu.om/Portals/151/ThemePlugin/uploads/2026/1/6/logo.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+	<script>
+        (function(){
+            var v = new Date().getTime();
+            ['css/styles.css'].forEach(function(f){
+                var link = document.createElement('link');
+                link.rel = 'stylesheet'; 
+                link.href = f + '?v=' + v;
+                document.head.appendChild(link);
+            });
+        })();
+		
+		
+    </script>
+</head>
+<body>
+    <div class="app-layout" id="appLayout">
+        <div id="sidebarContainer"></div>
+        <main class="main-content">
+            <div id="headerContainer"></div>
+            <div class="content-area">
+                <!-- Steps Bar -->
+                <div class="steps-bar" id="stepsBar">
+                    <div class="step active" id="step1"><span class="step-number">1</span><span class="step-label">Date & Time</span></div>
+                    <div class="step-line" id="line1"></div>
+                    <div class="step" id="step2"><span class="step-number">2</span><span class="step-label">Select Room</span></div>
+                    <div class="step-line" id="line2"></div>
+                    <div class="step" id="step3"><span class="step-number">3</span><span class="step-label">Details</span></div>
+                    <div class="step-line" id="line3"></div>
+                    <div class="step" id="step4"><span class="step-number">4</span><span class="step-label">Confirm</span></div>
+                </div>
+
+                <!-- Step 1: Date & Time -->
+                <div class="card" id="stepContent1">
+                    <div class="card-header">
+                        <h3 class="card-title"><span class="card-icon">📅</span> Select Date & Time</h3>
+                        <span class="badge badge-primary" id="durationBadge" style="display:none;">Duration: --</span>
+                    </div>
+                    <div class="card-body">
+                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;">
+                            <div class="form-group">
+                                <label class="form-label">Date <span class="required">*</span></label>
+                                <input type="date" class="form-control" id="bookingDate" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Start Time <span class="required">*</span></label>
+                                <select class="form-control form-select" id="startTime" required>
+                                    <option value="">Select start time</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">End Time <span class="required">*</span></label>
+                                <select class="form-control form-select" id="endTime" required>
+                                    <option value="">Select end time</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Quick Duration -->
+                        <div style="margin-top:12px;">
+                            <label class="form-label" style="margin-bottom:8px;">⚡ Quick Duration</label>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;" id="quickDurationBtns">
+                                <button type="button" class="filter-chip" onclick="setQuickDuration(30,this)">30 min</button>
+                                <button type="button" class="filter-chip" onclick="setQuickDuration(60,this)">1 hour</button>
+                                <button type="button" class="filter-chip" onclick="setQuickDuration(90,this)">1.5 hours</button>
+                                <button type="button" class="filter-chip" onclick="setQuickDuration(120,this)">2 hours</button>
+                                <button type="button" class="filter-chip" onclick="setQuickDuration(180,this)">3 hours</button>
+                            </div>
+                        </div>
+
+                        <!-- Recurring -->
+                        <div style="margin-top:18px;padding:18px;background:var(--gray-50);border-radius:var(--radius-md);border:1px solid var(--border-color);">
+                            <label class="form-check" style="margin-bottom:12px;">
+                                <input type="checkbox" class="form-check-input" id="recurringCheck" onchange="toggleRecurrence()">
+                                <span style="font-weight:600;">🔄 Make this a recurring booking</span>
+                            </label>
+                            <div id="recurrenceOptions" class="d-none">
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                                    <div class="form-group">
+                                        <label class="form-label">Repeat Pattern</label>
+                                        <select class="form-control form-select" id="recurrenceType">
+                                            <option value="daily">Daily</option>
+                                            <option value="weekly" selected>Weekly</option>
+                                            <option value="biweekly">Every 2 Weeks</option>
+                                            <option value="monthly">Monthly</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Repeat Until</label>
+                                        <input type="date" class="form-control" id="recurrenceEndDate">
+                                    </div>
+                                </div>
+                                <div id="recurrencePreview" style="margin-top:12px;padding:12px;background:#fff;border-radius:var(--radius-sm);border:1px solid var(--border-color);font-size:.82rem;color:var(--text-secondary);"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-footer">
+                        <button class="btn btn-primary btn-lg" onclick="goToStep(2)">Next: Select Room →</button>
+                    </div>
+                </div>
+
+                <!-- Step 2: Room Selection -->
+                <div class="card d-none" id="stepContent2">
+                    <div class="card-header">
+                        <h3 class="card-title"><span class="card-icon">🏢</span> Available Rooms</h3>
+                        <div style="display:flex;align-items:center;gap:12px;">
+                            <span class="badge badge-info" id="availableCount">0 rooms</span>
+                            <span class="badge badge-secondary" id="selectedTimeInfo">--</span>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="search-box" style="margin-bottom:18px;">
+                            <input type="text" class="form-control has-icon" id="roomSearchInput" placeholder="Search rooms by name, location, capacity..." oninput="filterDisplayedRooms()">
+                            <span class="input-icon">🔍</span>
+                        </div>
+                        <div id="availableRooms">
+                            <div style="text-align:center;padding:40px;"><div class="spinner"></div><p class="mt-12 text-muted">Loading rooms...</p></div>
+                        </div>
+                    </div>
+                    <div class="card-footer">
+                        <button class="btn btn-secondary" onclick="goToStep(1)">← Back</button>
+                        <button class="btn btn-primary btn-lg" id="toStep3Btn" disabled onclick="goToStep(3)">Next: Details →</button>
+                    </div>
+                </div>
+
+                <!-- Step 3: Details -->
+                <div class="card d-none" id="stepContent3">
+                    <div class="card-header"><h3 class="card-title"><span class="card-icon">📝</span> Booking Details</h3></div>
+                    <div class="card-body">
+                        <div id="selectedRoomPreview" style="margin-bottom:20px;padding:16px;background:var(--primary-50);border-radius:var(--radius-md);border:1px solid var(--primary-100);display:none;"></div>
+                        <div class="form-group">
+                            <label class="form-label">Meeting Title <span class="required">*</span></label>
+                            <input type="text" class="form-control" id="bookingTitle" placeholder="e.g. Team Weekly Meeting" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Description</label>
+                            <textarea class="form-control" id="bookingDescription" placeholder="Brief description (optional)" rows="2"></textarea>
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;">
+                            <div class="form-group">
+                                <label class="form-label">Attendees Count</label>
+                                <input type="number" class="form-control" id="attendeesCount" min="1" value="1">
+                                <span class="form-hint" id="capacityHint"></span>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Notes</label>
+                                <input type="text" class="form-control" id="bookingNotes" placeholder="Additional notes">
+                            </div>
+                        </div>
+                        <div id="hospitalitySection" class="d-none" style="margin-top:18px;padding:18px;background:linear-gradient(135deg,#FEF3C7,#FFFBEB);border-radius:var(--radius-md);border:1px solid #FDE68A;">
+                            <label class="form-check" style="margin-bottom:12px;">
+                                <input type="checkbox" class="form-check-input" id="hospitalityCheck" onchange="toggleHospitalityDetails()">
+                                <span style="font-weight:600;">☕ Request Hospitality Service</span>
+                            </label>
+                            <p style="font-size:.78rem;color:#92400E;margin-bottom:12px;">Request refreshments for your meeting.</p>
+                            <div id="hospitalityDetails" class="d-none">
+                                <div class="form-group">
+                                    <label class="form-label">Hospitality Details</label>
+                                    <textarea class="form-control" id="hospitalityText" placeholder="e.g. Coffee, tea, water for 10 people..." rows="2" style="background:#fff;"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin-top:18px;">
+                            <label class="form-label">✉️ Invite Participants <span style="font-size:.76rem;color:var(--text-muted);font-weight:400;">(optional)</span></label>
+
+                            <!-- Tab switcher -->
+                            <div style="display:flex;gap:0;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;margin-bottom:12px;">
+                                <button type="button" id="inviteTabDept" onclick="switchInviteTab('dept')"
+                                    style="flex:1;padding:8px;font-size:.82rem;font-weight:600;background:var(--primary);color:#fff;border:none;cursor:pointer;transition:all .2s;">
+                                    🏢 By Department
+                                </button>
+                                <button type="button" id="inviteTabManual" onclick="switchInviteTab('manual')"
+                                    style="flex:1;padding:8px;font-size:.82rem;font-weight:600;background:var(--bg-secondary);color:var(--text-muted);border:none;cursor:pointer;transition:all .2s;">
+                                    ✏️ Manual Entry
+                                </button>
+                            </div>
+
+                            <!-- Department picker panel -->
+                            <div id="invitePanelDept">
+                                <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+                                    <select class="form-control" id="deptSelect" onchange="loadDeptStaff()" style="flex:1;min-width:180px;">
+                                        <option value="">-- Select Department --</option>
+                                    </select>
+                                    <button type="button" class="btn btn-primary btn-sm" onclick="inviteWholeDept()" style="white-space:nowrap;">
+                                        ✅ Invite Whole Department
+                                    </button>
+                                </div>
+                                <!-- Staff list for department -->
+                                <div id="deptStaffList" style="max-height:260px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-secondary);display:none;">
+                                    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--bg-card);position:sticky;top:0;">
+                                        <span id="deptStaffCount" style="font-size:.78rem;color:var(--text-muted);"></span>
+                                        <div style="display:flex;gap:6px;">
+                                            <button type="button" class="btn btn-sm" style="font-size:.75rem;padding:3px 10px;background:var(--success);color:#fff;" onclick="selectAllDeptStaff()">Select All</button>
+                                            <button type="button" class="btn btn-sm" style="font-size:.75rem;padding:3px 10px;background:var(--bg-secondary);color:var(--text-muted);border:1px solid var(--border);" onclick="deselectAllDeptStaff()">Deselect All</button>
+                                        </div>
+                                    </div>
+                                    <div id="deptStaffItems" style="padding:6px;"></div>
+                                </div>
+                                <div style="margin-top:8px;display:flex;justify-content:flex-end;" id="addSelectedBtnWrap" style="display:none;">
+                                    <button type="button" class="btn btn-success btn-sm" onclick="addSelectedDeptStaff()" id="addSelectedBtn" style="display:none;">
+                                        ➕ Add Selected
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Manual entry panel -->
+                            <div id="invitePanelManual" style="display:none;">
+                                <div style="display:flex;gap:8px;">
+                                    <input type="email" class="form-control" id="inviteEmail" placeholder="email@squ.edu.om" style="flex:1;">
+                                    <input type="text" class="form-control" id="inviteName" placeholder="Name" style="flex:1;">
+                                    <button class="btn btn-secondary" type="button" onclick="addInvitee()">+ Add</button>
+                                </div>
+                            </div>
+
+                            <!-- Selected invitees (always visible) -->
+                            <div id="inviteesHeader" style="display:none;margin-top:12px;padding:6px 10px;background:var(--primary-light,#EFF6FF);border-radius:var(--radius-sm);border:1px solid var(--primary-border,#BFDBFE);">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                                    <span style="font-size:.8rem;font-weight:700;color:var(--primary);">
+                                        ✉️ Invitees: <span id="inviteeCountBadge">0</span>
+                                    </span>
+                                    <button type="button" onclick="clearAllInvitees()" style="font-size:.72rem;color:var(--danger);background:none;border:none;cursor:pointer;font-weight:600;">
+                                        🗑 Clear All
+                                    </button>
+                                </div>
+                                <div id="inviteesList" style="display:flex;flex-wrap:wrap;gap:5px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-footer">
+                        <button class="btn btn-secondary" onclick="goToStep(2)">← Back</button>
+                        <button class="btn btn-primary btn-lg" onclick="goToStep(4)">Next: Review →</button>
+                    </div>
+                </div>
+
+                <!-- Step 4: Confirm -->
+                <div class="card d-none" id="stepContent4">
+                    <div class="card-header">
+                        <h3 class="card-title"><span class="card-icon">✅</span> Review & Confirm</h3>
+                    </div>
+                    <div class="card-body" id="bookingSummary"></div>
+                    <div class="card-footer">
+                        <button class="btn btn-secondary" onclick="goToStep(3)">← Edit</button>
+                        <button class="btn btn-success btn-lg" id="confirmBookingBtn" onclick="confirmBooking()">✅ Confirm Booking</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Conflict Details Modal -->
+    <div class="modal-overlay" id="conflictModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">⚠️ Booking Conflict Details</h3>
+                <button class="modal-close" onclick="Modal.hide('conflictModal')">&times;</button>
+            </div>
+            <div class="modal-body" id="conflictModalContent"></div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="Modal.hide('conflictModal')">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var currentProfile = null;
+        var selectedRoom = null;
+        var invitees = [];
+        var currentStep = 1;
+        var allRoomsForDisplay = [];
+
+        document.addEventListener('DOMContentLoaded', async function() {
+            var r = await initProtectedPage('book-room', 'Book a Room', 'Find and book the perfect meeting room');
+            if (!r) return;
+            currentProfile = r.profile;
+
+            populateTimeSlots();
+
+            var d = document.getElementById('bookingDate');
+            d.min = Utils.getTodayDate();
+            var mx = new Date();
+            mx.setDate(mx.getDate() + APP_CONFIG.booking.maxAdvanceDays);
+            d.max = mx.toISOString().split('T')[0];
+            // Set default to next working day if today is a weekend
+            var todayVal = Utils.getTodayDate();
+            d.value = Utils.isWorkingDay(todayVal) ? todayVal : getNextWorkingDay(todayVal);
+            d.addEventListener('change', function() { validateWorkingDay(); filterTimeSlots(); });
+            filterTimeSlots();
+
+            document.getElementById('startTime').addEventListener('change', updateDurationBadge);
+            document.getElementById('endTime').addEventListener('change', updateDurationBadge);
+
+            var rEnd = document.getElementById('recurrenceEndDate');
+            var defEnd = new Date();
+            defEnd.setMonth(defEnd.getMonth() + 3);
+            rEnd.min = Utils.getTodayDate();
+            rEnd.max = mx.toISOString().split('T')[0];
+            rEnd.value = defEnd.toISOString().split('T')[0];
+
+            document.getElementById('recurrenceType').addEventListener('change', updateRecurrencePreview);
+            document.getElementById('recurrenceEndDate').addEventListener('change', updateRecurrencePreview);
+            document.getElementById('bookingDate').addEventListener('change', updateRecurrencePreview);
+        });
+
+        function populateTimeSlots() {
+            var slots = Utils.generateTimeSlots();
+            var ss = document.getElementById('startTime');
+            var es = document.getElementById('endTime');
+            for (var i = 0; i < slots.length; i++) {
+                ss.add(new Option(slots[i].label, slots[i].value));
+                es.add(new Option(slots[i].label, slots[i].value));
+            }
+        }
+
+        function getNextWorkingDay(dateStr) {
+            var d = new Date(dateStr + 'T00:00:00');
+            d.setDate(d.getDate() + 1);
+            while (APP_CONFIG.booking.workingDays.indexOf(d.getDay()) === -1) {
+                d.setDate(d.getDate() + 1);
+            }
+            return d.toISOString().split('T')[0];
+        }
+
+        function validateWorkingDay() {
+            var dateVal = document.getElementById('bookingDate').value;
+            if (!dateVal) return true;
+            if (!Utils.isWorkingDay(dateVal)) {
+                var d = new Date(dateVal + 'T00:00:00');
+                var dayName = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()];
+                Toast.warning('Day Off', dayName + ' is not a working day. Booking is only allowed Sunday–Thursday.');
+                var next = getNextWorkingDay(dateVal);
+                document.getElementById('bookingDate').value = next;
+                filterTimeSlots();
+                return false;
+            }
+            return true;
+        }
+
+        function filterTimeSlots() {
+            var date = document.getElementById('bookingDate').value;
+            var ss = document.getElementById('startTime');
+            var es = document.getElementById('endTime');
+            var currentTime = Utils.getCurrentTime();
+            var isToday = date === Utils.getTodayDate();
+            var startVal = ss.value;
+            var endVal = es.value;
+
+            ss.innerHTML = '<option value="">Select start time</option>';
+            es.innerHTML = '<option value="">Select end time</option>';
+
+            var slots = Utils.generateTimeSlots();
+            for (var i = 0; i < slots.length; i++) {
+                var isPastSlot = isToday && slots[i].value <= currentTime;
+                if (isPastSlot) {
+                    // Show past slots in red as disabled — conflict indicator
+                    var optS = new Option('⛔ ' + slots[i].label + ' (past)', slots[i].value);
+                    optS.disabled = true;
+                    optS.style.color = '#DC2626';
+                    optS.style.background = '#FEF2F2';
+                    var optE = new Option('⛔ ' + slots[i].label + ' (past)', slots[i].value);
+                    optE.disabled = true;
+                    optE.style.color = '#DC2626';
+                    optE.style.background = '#FEF2F2';
+                    ss.add(optS);
+                    es.add(optE);
+                } else {
+                    ss.add(new Option(slots[i].label, slots[i].value));
+                    es.add(new Option(slots[i].label, slots[i].value));
+                }
+            }
+            if (!isToday || startVal > currentTime) ss.value = startVal;
+            if (!isToday || endVal > currentTime) es.value = endVal;
+        }
+
+        function updateDurationBadge() {
+            var st = document.getElementById('startTime').value;
+            var et = document.getElementById('endTime').value;
+            var badge = document.getElementById('durationBadge');
+            if (st && et && et > st) {
+                badge.textContent = 'Duration: ' + Utils.calculateDuration(st, et);
+                badge.style.display = '';
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+
+        function setQuickDuration(mins, btn) {
+            var st = document.getElementById('startTime').value;
+            if (!st) { Toast.warning('Select Start', 'Please select a start time first'); return; }
+            var parts = st.split(':');
+            var endMins = parseInt(parts[0]) * 60 + parseInt(parts[1]) + mins;
+            var eH = Math.floor(endMins / 60);
+            var eM = endMins % 60;
+            if (eH > APP_CONFIG.booking.endHour || (eH === APP_CONFIG.booking.endHour && eM > 0)) {
+                Toast.warning('Too Late', 'End time exceeds operating hours'); return;
+            }
+            document.getElementById('endTime').value = String(eH).padStart(2, '0') + ':' + String(eM).padStart(2, '0');
+            updateDurationBadge();
+            var chips = document.querySelectorAll('#quickDurationBtns .filter-chip');
+            for (var i = 0; i < chips.length; i++) chips[i].classList.remove('active');
+            if (btn) btn.classList.add('active');
+        }
+
+        function toggleRecurrence() {
+            var checked = document.getElementById('recurringCheck').checked;
+            document.getElementById('recurrenceOptions').classList.toggle('d-none', !checked);
+            if (checked) updateRecurrencePreview();
+        }
+
+        function updateRecurrencePreview() {
+            var date = document.getElementById('bookingDate').value;
+            var type = document.getElementById('recurrenceType').value;
+            var endDate = document.getElementById('recurrenceEndDate').value;
+            var prev = document.getElementById('recurrencePreview');
+            if (!date || !endDate) { prev.innerHTML = ''; return; }
+            var dates = Utils.generateRecurringDates(date, type, endDate);
+            prev.innerHTML = '<div style="margin-bottom:8px;"><strong style="color:var(--primary);">📅 ' + dates.length + ' bookings</strong> will be created</div>' +
+                '<div style="max-height:120px;overflow-y:auto;display:flex;flex-wrap:wrap;gap:4px;">' +
+                dates.map(function(d) { return '<span class="badge badge-primary">' + Utils.formatDateShort(d) + '</span>'; }).join('') + '</div>';
+        }
+
+        // ===================== STEP NAVIGATION =====================
+        function goToStep(step) {
+            if (step === 2) {
+                var dt = document.getElementById('bookingDate').value;
+                var st = document.getElementById('startTime').value;
+                var et = document.getElementById('endTime').value;
+                if (!dt || !st || !et) { Toast.warning('Required', 'Please fill date, start time and end time'); return; }
+                if (!Utils.isWorkingDay(dt)) {
+                    var wd = new Date(dt + 'T00:00:00');
+                    var wdName = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][wd.getDay()];
+                    Toast.warning('Day Off', wdName + ' is not a working day. Please select Sunday–Thursday.');
+                    return;
+                }
+                if (et <= st) { Toast.warning('Invalid', 'End time must be after start time'); return; }
+                if (dt === Utils.getTodayDate() && st <= Utils.getCurrentTime()) { Toast.warning('Invalid', 'Cannot book a past time slot'); return; }
+                document.getElementById('selectedTimeInfo').textContent = Utils.formatDateShort(dt) + ' • ' + Utils.formatTime(st) + ' - ' + Utils.formatTime(et);
+                loadAvailableRooms();
+            }
+            if (step === 3 && !selectedRoom) { Toast.warning('Required', 'Please select a room'); return; }
+            if (step === 3) {
+                showSelectedRoomPreview();
+                document.getElementById('capacityHint').textContent = 'Room capacity: ' + selectedRoom.capacity + ' people';
+                loadDepartmentsDropdown();
+                // Update confirm button label based on approval requirement
+                var cb = document.getElementById('confirmBookingBtn');
+                if (selectedRoom && selectedRoom.requires_approval) {
+                    cb.textContent = '⏳ Submit for Approval';
+                    cb.className = cb.className.replace('btn-success', 'btn-warning');
+                } else {
+                    cb.textContent = '✅ Confirm Booking';
+                    cb.className = cb.className.replace('btn-warning', 'btn-success');
+                }
+                var hs = document.getElementById('hospitalitySection');
+                if (hs) hs.classList.toggle('d-none', !selectedRoom.hospitality_enabled);
+            }
+            if (step === 4) {
+                if (!document.getElementById('bookingTitle').value.trim()) { Toast.warning('Required', 'Meeting title is required'); return; }
+                var att = parseInt(document.getElementById('attendeesCount').value) || 1;
+                if (selectedRoom && att > selectedRoom.capacity) { Toast.warning('Over Capacity', 'Attendees (' + att + ') exceed room capacity (' + selectedRoom.capacity + ')'); return; }
+                showSummary();
+            }
+            for (var i = 1; i <= 4; i++) {
+                document.getElementById('stepContent' + i).classList.toggle('d-none', i !== step);
+                var s = document.getElementById('step' + i);
+                s.classList.remove('active', 'completed');
+                if (i < step) s.classList.add('completed');
+                if (i === step) s.classList.add('active');
+                var l = document.getElementById('line' + i);
+                if (l) l.classList.toggle('completed', i < step);
+            }
+            currentStep = step;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ===================== LOAD AVAILABLE ROOMS =====================
+        async function loadAvailableRooms() {
+            var sb = getSupabase();
+            var dt = document.getElementById('bookingDate').value;
+            var st = document.getElementById('startTime').value;
+            var et = document.getElementById('endTime').value;
+            var container = document.getElementById('availableRooms');
+
+            container.innerHTML = '<div style="text-align:center;padding:40px;"><div class="spinner"></div><p class="mt-12 text-muted">Finding available rooms...</p></div>';
+
+            try {
+                // 1. Get ALL active rooms
+                var allRoomsRes = await sb.from('rooms').select('*').eq('is_active', true).order('name');
+                var allRooms = allRoomsRes.data || [];
+
+                if (allRoomsRes.error) {
+                    container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">❌</div><h4>Error loading rooms</h4><p>' + (allRoomsRes.error.message || '') + '</p></div>';
+                    return;
+                }
+                if (!allRooms.length) {
+                    container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🏢</div><h4>No rooms configured</h4><p>Contact your administrator.</p></div>';
+                    document.getElementById('availableCount').textContent = '0 rooms';
+                    return;
+                }
+
+                // 2. Get available rooms
+                var availRes = await sb.rpc('get_available_rooms', { p_date: dt, p_start_time: st, p_end_time: et });
+                var availableRooms = availRes.data || [];
+                if (availRes.error) availableRooms = allRooms;
+
+                var availableIds = {};
+                for (var k = 0; k < availableRooms.length; k++) availableIds[availableRooms[k].id] = true;
+
+                // 3. Get bookings WITH booker details for the selected date
+                var bookingsRes = await sb.from('bookings')
+                    .select('room_id, start_time, end_time, title, user_id, profiles!bookings_user_id_fkey(full_name, email, phone)')
+                    .eq('booking_date', dt)
+                    .neq('status', 'cancelled');
+
+                var dayBookings = [];
+                if (bookingsRes.error) {
+                    // Fallback: try without join
+                    console.warn('Join query failed, trying fallback:', bookingsRes.error);
+                    var fallbackRes = await sb.from('bookings')
+                        .select('room_id, start_time, end_time, title, user_id')
+                        .eq('booking_date', dt)
+                        .neq('status', 'cancelled');
+                    var rawBookings = fallbackRes.data || [];
+
+                    // Get all unique user IDs
+                    var userIds = [];
+                    for (var u = 0; u < rawBookings.length; u++) {
+                        if (rawBookings[u].user_id && userIds.indexOf(rawBookings[u].user_id) === -1) {
+                            userIds.push(rawBookings[u].user_id);
+                        }
+                    }
+
+                    // Fetch user profiles
+                    var usersMap = {};
+                    if (userIds.length > 0) {
+                        var usersRes = await sb.from('profiles').select('id, full_name, email, phone').in('id', userIds);
+                        var usersData = usersRes.data || [];
+                        for (var p = 0; p < usersData.length; p++) {
+                            usersMap[usersData[p].id] = usersData[p];
+                        }
+                    }
+
+                    // Merge
+                    for (var m = 0; m < rawBookings.length; m++) {
+                        var bk = rawBookings[m];
+                        var userInfo = usersMap[bk.user_id] || {};
+                        dayBookings.push({
+                            room_id: bk.room_id,
+                            start_time: bk.start_time,
+                            end_time: bk.end_time,
+                            title: bk.title,
+                            user_id: bk.user_id,
+                            booker_name: userInfo.full_name || 'Unknown',
+                            booker_email: userInfo.email || '',
+                            booker_phone: userInfo.phone || ''
+                        });
+                    }
+                } else {
+                    // Success with join
+                    var joinedData = bookingsRes.data || [];
+                    for (var jj = 0; jj < joinedData.length; jj++) {
+                        var jb = joinedData[jj];
+                        var prof = jb.profiles || {};
+                        dayBookings.push({
+                            room_id: jb.room_id,
+                            start_time: jb.start_time,
+                            end_time: jb.end_time,
+                            title: jb.title,
+                            user_id: jb.user_id,
+                            booker_name: prof.full_name || 'Unknown',
+                            booker_email: prof.email || '',
+                            booker_phone: prof.phone || ''
+                        });
+                    }
+                }
+
+                // 4. Build display data
+                allRoomsForDisplay = [];
+                for (var j = 0; j < allRooms.length; j++) {
+                    var room = allRooms[j];
+                    var roomBookings = [];
+                    for (var b = 0; b < dayBookings.length; b++) {
+                        if (dayBookings[b].room_id === room.id) roomBookings.push(dayBookings[b]);
+                    }
+                    allRoomsForDisplay.push({
+                        id: room.id,
+                        name: room.name,
+                        location: room.location || '',
+                        building: room.building || '',
+                        floor_number: room.floor_number || '',
+                        capacity: room.capacity || 0,
+                        color: room.color || '#6366F1',
+                        image_url: room.image_url || '',
+                        description: room.description || '',
+                        hospitality_enabled: room.hospitality_enabled || false,
+                        requires_approval: room.requires_approval || false,
+                        isAvailable: !!availableIds[room.id],
+                        dayBookings: roomBookings
+                    });
+                }
+
+                // Sort: available first
+                allRoomsForDisplay.sort(function(a, b) {
+                    if (a.isAvailable && !b.isAvailable) return -1;
+                    if (!a.isAvailable && b.isAvailable) return 1;
+                    return a.name.localeCompare(b.name);
+                });
+
+                var availCount = 0;
+                for (var c = 0; c < allRoomsForDisplay.length; c++) {
+                    if (allRoomsForDisplay[c].isAvailable) availCount++;
+                }
+                document.getElementById('availableCount').textContent = availCount + ' of ' + allRooms.length + ' available';
+
+                renderRoomCards();
+
+            } catch (err) {
+                console.error('loadAvailableRooms error:', err);
+                container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">❌</div><h4>Error</h4><p>' + (err.message || 'Failed to load rooms') + '</p><button class="btn btn-primary btn-sm mt-12" onclick="loadAvailableRooms()">Retry</button></div>';
+            }
+        }
+
+        // ===================== RENDER ROOM CARDS =====================
+        function filterDisplayedRooms() { renderRoomCards(); }
+
+        function renderRoomCards() {
+            var searchVal = (document.getElementById('roomSearchInput').value || '').toLowerCase().trim();
+            var st = document.getElementById('startTime').value;
+            var et = document.getElementById('endTime').value;
+            var container = document.getElementById('availableRooms');
+
+            var filtered = [];
+            for (var i = 0; i < allRoomsForDisplay.length; i++) {
+                var r = allRoomsForDisplay[i];
+                if (searchVal) {
+                    var match = (r.name || '').toLowerCase().indexOf(searchVal) >= 0 ||
+                                (r.location || '').toLowerCase().indexOf(searchVal) >= 0 ||
+                                (r.building || '').toLowerCase().indexOf(searchVal) >= 0 ||
+                                String(r.capacity).indexOf(searchVal) >= 0;
+                    if (!match) continue;
+                }
+                filtered.push(r);
+            }
+
+            if (!filtered.length) {
+                container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">😕</div><h4>No rooms found</h4><p>Try different search terms or time</p></div>';
+                return;
+            }
+
+            var html = '<div class="rooms-grid">';
+
+            for (var j = 0; j < filtered.length; j++) {
+                var room = filtered[j];
+                var isSelected = selectedRoom && selectedRoom.id === room.id;
+                var busySlots = room.dayBookings || [];
+                var dur = Utils.calculateDuration(st, et);
+
+                // Build other bookings display with booker info
+                var busySlotsHtml = '';
+                if (busySlots.length > 0) {
+                    var slotItems = [];
+                    for (var s = 0; s < busySlots.length; s++) {
+                        var slot = busySlots[s];
+                        slotItems.push(
+                            '<div style="display:flex;align-items:center;gap:6px;padding:4px 8px;background:var(--danger-light);border-radius:var(--radius-sm);border:1px solid #FECACA;margin:2px 0;">' +
+                                '<span style="font-size:.7rem;font-weight:700;color:#DC2626;">' + Utils.formatTime(slot.start_time) + '-' + Utils.formatTime(slot.end_time) + '</span>' +
+                                '<span style="font-size:.68rem;color:#991B1B;">• ' + Utils.escapeHtml(Utils.truncate(slot.title, 20)) + '</span>' +
+                                '<span style="font-size:.65rem;color:#7F1D1D;">by ' + Utils.escapeHtml(Utils.truncate(slot.booker_name || 'Unknown', 15)) + '</span>' +
+                                (slot.booker_phone ? '<span style="font-size:.62rem;color:#6B7280;">📱 ' + Utils.escapeHtml(slot.booker_phone) + '</span>' : '') +
+                            '</div>'
+                        );
+                    }
+                    busySlotsHtml = '<div style="margin-top:8px;">' +
+                        '<div style="font-size:.72rem;color:var(--text-muted);margin-bottom:4px;font-weight:600;">📋 Other bookings today:</div>' +
+                        slotItems.join('') + '</div>';
+                } else {
+                    busySlotsHtml = '<div style="margin-top:4px;font-size:.72rem;color:var(--success);">No other bookings today ✓</div>';
+                }
+
+                // Conflict details for unavailable rooms
+                var conflictHtml = '';
+                if (!room.isAvailable) {
+                    var conflicts = [];
+                    for (var c = 0; c < busySlots.length; c++) {
+                        if (busySlots[c].start_time < et && busySlots[c].end_time > st) {
+                            conflicts.push(busySlots[c]);
+                        }
+                    }
+                    if (conflicts.length > 0) {
+                        var conflictItems = [];
+                        for (var ci = 0; ci < conflicts.length; ci++) {
+                            var cf = conflicts[ci];
+                            conflictItems.push(
+                                '<div style="padding:10px;background:#fff;border-radius:var(--radius-sm);border:1px solid #FECACA;margin:4px 0;">' +
+                                    '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">' +
+                                        '<span style="font-size:.82rem;font-weight:700;color:#991B1B;">🔴 ' + Utils.escapeHtml(cf.title || 'Booking') + '</span>' +
+                                        '<span class="badge badge-danger" style="font-size:.65rem;">' + Utils.formatTime(cf.start_time) + ' - ' + Utils.formatTime(cf.end_time) + '</span>' +
+                                    '</div>' +
+                                    '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">' +
+                                        '<span style="font-size:.78rem;color:#374151;">👤 <strong>' + Utils.escapeHtml(cf.booker_name || 'Unknown') + '</strong></span>' +
+                                        (cf.booker_email ? '<span style="font-size:.72rem;color:#6B7280;">✉ ' + Utils.escapeHtml(cf.booker_email) + '</span>' : '') +
+                                        (cf.booker_phone ? '<span style="font-size:.72rem;color:#6B7280;">📱 <a href="tel:' + Utils.escapeHtml(cf.booker_phone) + '" style="color:var(--primary);font-weight:600;">' + Utils.escapeHtml(cf.booker_phone) + '</a></span>' : '') +
+                                    '</div>' +
+                                '</div>'
+                            );
+                        }
+                        conflictHtml = '<div style="font-size:.78rem;font-weight:600;color:#DC2626;margin-bottom:6px;">⚠️ ' + conflicts.length + ' conflicting booking' + (conflicts.length > 1 ? 's' : '') + ':</div>' +
+                            conflictItems.join('') +
+                            '<button class="btn btn-xs btn-outline-danger mt-8" onclick="showConflictDetails(\'' + room.id + '\')">View Full Details</button>';
+                    } else {
+                        conflictHtml = '<div style="font-size:.72rem;color:#991B1B;">Room not available at this time</div>';
+                    }
+                }
+
+                // Image section
+                var imageHtml = '';
+                if (room.image_url) {
+                    imageHtml = '<img src="' + Utils.escapeHtml(room.image_url) + '" alt="' + Utils.escapeHtml(room.name) + '" onerror="this.parentElement.innerHTML=\'<div class=\\\'room-card-placeholder\\\' style=\\\'background:' + room.color + ';\\\'>🏢</div>\'">';
+                } else {
+                    imageHtml = '<div class="room-card-placeholder" style="background:linear-gradient(135deg,' + room.color + ',' + room.color + 'cc);">🏢</div>';
+                }
+
+                var clickAction = room.isAvailable ? 'selectRoom(\'' + room.id + '\')' : '';
+                var cursorStyle = room.isAvailable ? 'cursor:pointer;' : 'cursor:not-allowed;opacity:.75;';
+
+                html += '<div class="room-card stagger-item' + (isSelected ? ' selected' : '') + '" ' +
+                    'style="' + cursorStyle + (isSelected ? 'border:2px solid var(--primary);box-shadow:0 0 0 4px rgba(99,102,241,.12),var(--shadow-lg);' : '') + '" ' +
+                    (clickAction ? 'onclick="' + clickAction + '"' : '') + ' id="room-' + room.id + '">';
+
+                if (isSelected) {
+                    html += '<div style="position:absolute;top:12px;left:12px;background:var(--primary);color:#fff;padding:4px 12px;border-radius:var(--radius-full);font-size:.72rem;font-weight:700;z-index:2;">✓ Selected</div>';
+                }
+
+                html += '<div class="room-card-image">' + imageHtml +
+                    '<div class="room-card-status ' + (room.isAvailable ? 'available' : 'occupied') + '">' +
+                    (room.isAvailable ? '✓ Available' : '✗ Busy') + '</div></div>';
+
+                html += '<div class="room-card-body">';
+                html += '<div class="room-card-name">' + Utils.escapeHtml(room.name) + '</div>';
+                html += '<div class="room-card-location">📍 ' + Utils.escapeHtml(room.location || 'Not specified') + '</div>';
+
+                html += '<div class="room-card-details">';
+                html += '<span class="room-detail-item">👥 ' + room.capacity + ' people</span>';
+                if (room.building) html += '<span class="room-detail-item">🏗 ' + Utils.escapeHtml(room.building) + '</span>';
+                if (room.floor_number) html += '<span class="room-detail-item">🔢 Floor ' + Utils.escapeHtml(room.floor_number) + '</span>';
+                if (room.hospitality_enabled) html += '<span class="room-detail-item" style="color:var(--warning);border-color:#FDE68A;">☕ Hospitality</span>';
+                if (room.requires_approval) html += '<span class="room-detail-item" style="color:var(--info);border-color:#BFDBFE;">⏳ Needs Approval</span>';
+                html += '</div>';
+
+                // Availability info
+                if (room.isAvailable) {
+                    html += '<div class="room-availability">';
+                    html += '<div class="room-availability-title">📊 Availability</div>';
+                    html += '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">';
+                    html += '<span class="badge badge-success">✓ Free: ' + Utils.formatTime(st) + ' - ' + Utils.formatTime(et) + '</span>';
+                    html += '<span class="badge badge-secondary">' + dur + '</span>';
+                    html += '</div>';
+                    html += busySlotsHtml;
+                    html += '</div>';
+                } else {
+                    html += '<div class="room-availability" style="background:#FEF2F2;border-color:#FECACA;">';
+                    html += '<div class="room-availability-title" style="color:#DC2626;">❌ Not Available</div>';
+                    html += conflictHtml;
+                    html += '</div>';
+                }
+
+                html += '</div></div>';
+            }
+
+            html += '</div>';
+            container.innerHTML = html;
+        }
+
+        // ===================== SHOW CONFLICT DETAILS MODAL =====================
+        function showConflictDetails(roomId) {
+            var room = null;
+            for (var i = 0; i < allRoomsForDisplay.length; i++) {
+                if (allRoomsForDisplay[i].id === roomId) { room = allRoomsForDisplay[i]; break; }
+            }
+            if (!room) return;
+
+            var st = document.getElementById('startTime').value;
+            var et = document.getElementById('endTime').value;
+            var dt = document.getElementById('bookingDate').value;
+            var busySlots = room.dayBookings || [];
+
+            // Find conflicting bookings
+            var conflicts = [];
+            for (var c = 0; c < busySlots.length; c++) {
+                if (busySlots[c].start_time < et && busySlots[c].end_time > st) {
+                    conflicts.push(busySlots[c]);
+                }
+            }
+
+            var html = '<div style="margin-bottom:20px;">' +
+                '<div style="display:flex;align-items:center;gap:12px;padding:16px;background:var(--danger-light);border-radius:var(--radius-md);border:1px solid #FECACA;">' +
+                    '<div style="width:48px;height:48px;border-radius:var(--radius-md);background:' + room.color + ';display:flex;align-items:center;justify-content:center;font-size:1.4rem;color:#fff;">🏢</div>' +
+                    '<div>' +
+                        '<div style="font-weight:700;font-size:1rem;color:#991B1B;">' + Utils.escapeHtml(room.name) + '</div>' +
+                        '<div style="font-size:.82rem;color:#7F1D1D;">📍 ' + Utils.escapeHtml(room.location || '') + '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+
+            html += '<div style="padding:12px 16px;background:var(--gray-50);border-radius:var(--radius-md);margin-bottom:16px;">' +
+                '<div style="font-size:.82rem;color:var(--text-secondary);">Your requested time:</div>' +
+                '<div style="font-size:.95rem;font-weight:700;color:var(--primary);">' + Utils.formatDate(dt) + ' • ' + Utils.formatTime(st) + ' - ' + Utils.formatTime(et) + '</div>' +
+            '</div>';
+
+            html += '<h4 style="margin-bottom:12px;color:#DC2626;">⚠️ ' + conflicts.length + ' Conflicting Booking' + (conflicts.length > 1 ? 's' : '') + '</h4>';
+
+            for (var j = 0; j < conflicts.length; j++) {
+                var cf = conflicts[j];
+                html += '<div style="padding:16px;background:#fff;border-radius:var(--radius-md);border:1px solid #FECACA;margin-bottom:12px;box-shadow:var(--shadow-sm);">' +
+                    '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">' +
+                        '<span style="font-size:.95rem;font-weight:700;color:#1F2937;">📌 ' + Utils.escapeHtml(cf.title || 'Booking') + '</span>' +
+                        '<span class="badge badge-danger">' + Utils.formatTime(cf.start_time) + ' - ' + Utils.formatTime(cf.end_time) + '</span>' +
+                    '</div>' +
+                    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+                        '<div class="booking-detail-row" style="padding:8px 0;border:none;">' +
+                            '<div class="booking-detail-icon" style="width:32px;height:32px;font-size:.85rem;">👤</div>' +
+                            '<div class="booking-detail-content">' +
+                                '<div class="booking-detail-label">Booked By</div>' +
+                                '<div class="booking-detail-value" style="font-size:.88rem;">' + Utils.escapeHtml(cf.booker_name || 'Unknown') + '</div>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="booking-detail-row" style="padding:8px 0;border:none;">' +
+                            '<div class="booking-detail-icon" style="width:32px;height:32px;font-size:.85rem;">⏰</div>' +
+                            '<div class="booking-detail-content">' +
+                                '<div class="booking-detail-label">Duration</div>' +
+                                '<div class="booking-detail-value" style="font-size:.88rem;">' + Utils.calculateDuration(cf.start_time, cf.end_time) + '</div>' +
+                            '</div>' +
+                        '</div>' +
+                    '</div>' +
+                    (cf.booker_email ? '<div style="display:flex;align-items:center;gap:6px;margin-top:8px;padding:8px 12px;background:var(--gray-50);border-radius:var(--radius-sm);">' +
+                        '<span style="font-size:.82rem;">✉</span><a href="mailto:' + Utils.escapeHtml(cf.booker_email) + '" style="font-size:.82rem;color:var(--primary);font-weight:500;">' + Utils.escapeHtml(cf.booker_email) + '</a>' +
+                    '</div>' : '') +
+                    (cf.booker_phone ? '<div style="display:flex;align-items:center;gap:6px;margin-top:6px;padding:8px 12px;background:var(--gray-50);border-radius:var(--radius-sm);">' +
+                        '<span style="font-size:.82rem;">📱</span><a href="tel:' + Utils.escapeHtml(cf.booker_phone) + '" style="font-size:.88rem;color:var(--primary);font-weight:700;">' + Utils.escapeHtml(cf.booker_phone) + '</a>' +
+                        ' <span style="font-size:.72rem;color:var(--text-muted);">(tap to call)</span>' +
+                    '</div>' : '') +
+                    (!cf.booker_phone && !cf.booker_email ? '<div style="margin-top:8px;padding:8px 12px;background:var(--gray-50);border-radius:var(--radius-sm);font-size:.78rem;color:var(--text-muted);">No contact info available</div>' : '') +
+                '</div>';
+            }
+
+            // Also show all bookings for this room today
+            if (busySlots.length > conflicts.length) {
+                html += '<h4 style="margin-top:20px;margin-bottom:10px;color:var(--gray-700);">📅 All bookings for this room today (' + busySlots.length + ')</h4>';
+                for (var a = 0; a < busySlots.length; a++) {
+                    var ab = busySlots[a];
+                    var isConflict = (ab.start_time < et && ab.end_time > st);
+                    html += '<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--radius-sm);margin:4px 0;' +
+                        (isConflict ? 'background:#FEF2F2;border:1px solid #FECACA;' : 'background:var(--gray-50);border:1px solid var(--border-color);') + '">' +
+                        '<span class="badge ' + (isConflict ? 'badge-danger' : 'badge-secondary') + '" style="font-size:.7rem;min-width:100px;text-align:center;">' + Utils.formatTime(ab.start_time) + '-' + Utils.formatTime(ab.end_time) + '</span>' +
+                        '<span style="font-size:.82rem;font-weight:600;color:' + (isConflict ? '#DC2626' : 'var(--gray-700)') + ';flex:1;">' + Utils.escapeHtml(ab.title || 'Booking') + '</span>' +
+                        '<span style="font-size:.75rem;color:var(--text-muted);">by ' + Utils.escapeHtml(ab.booker_name || 'Unknown') + '</span>' +
+                        (isConflict ? ' <span class="badge badge-danger" style="font-size:.6rem;">CONFLICT</span>' : '') +
+                    '</div>';
+                }
+            }
+
+            html += '<div style="margin-top:20px;padding:14px;background:#EFF6FF;border-radius:var(--radius-md);border:1px solid #BFDBFE;">' +
+                '<p style="font-size:.82rem;color:#1E40AF;margin:0;">💡 <strong>Tip:</strong> You can contact the person who booked this room to coordinate, or select a different time or room.</p>' +
+            '</div>';
+
+            document.getElementById('conflictModalContent').innerHTML = html;
+            Modal.show('conflictModal');
+        }
+
+        // ===================== SELECT ROOM =====================
+        function selectRoom(id) {
+            selectedRoom = null;
+            for (var i = 0; i < allRoomsForDisplay.length; i++) {
+                if (allRoomsForDisplay[i].id === id) { selectedRoom = allRoomsForDisplay[i]; break; }
+            }
+            document.getElementById('toStep3Btn').disabled = !selectedRoom;
+            renderRoomCards();
+            if (selectedRoom) Toast.success('Room Selected', selectedRoom.name + ' — ' + (selectedRoom.location || ''));
+        }
+
+        // ===================== SELECTED ROOM PREVIEW =====================
+        function showSelectedRoomPreview() {
+            if (!selectedRoom) return;
+            var preview = document.getElementById('selectedRoomPreview');
+            preview.style.display = '';
+            var imgHtml = selectedRoom.image_url
+                ? '<img src="' + Utils.escapeHtml(selectedRoom.image_url) + '" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.innerHTML=\'🏢\'">'
+                : '<div style="width:100%;height:100%;background:' + selectedRoom.color + ';display:flex;align-items:center;justify-content:center;font-size:1.5rem;color:#fff;border-radius:var(--radius-md);">🏢</div>';
+            preview.innerHTML = '<div style="display:flex;gap:16px;align-items:center;">' +
+                '<div style="width:60px;height:60px;border-radius:var(--radius-md);overflow:hidden;flex-shrink:0;">' + imgHtml + '</div>' +
+                '<div style="flex:1;"><div style="font-weight:700;font-size:1rem;color:var(--gray-900);">' + Utils.escapeHtml(selectedRoom.name) + '</div>' +
+                '<div style="font-size:.82rem;color:var(--text-secondary);">📍 ' + Utils.escapeHtml(selectedRoom.location || '') + ' • 👥 ' + selectedRoom.capacity + ' people</div>' +
+                '<div style="margin-top:4px;"><span class="badge badge-success">✓ Available</span>' +
+                (selectedRoom.hospitality_enabled ? ' <span class="badge badge-warning">☕ Hospitality</span>' : '') +
+                (selectedRoom.requires_approval ? ' <span class="badge" style="background:#FEF3C7;color:#D97706;">⏳ Needs Approval</span>' : '') + '</div></div></div>';
+        }
+
+        function toggleHospitalityDetails() {
+            document.getElementById('hospitalityDetails').classList.toggle('d-none', !document.getElementById('hospitalityCheck').checked);
+        }
+
+        // ===================== INVITEES =====================
+        var deptStaffCache = {};   // cache fetched staff per department
+        var currentDeptStaff = []; // currently displayed staff list
+
+        // --- Tab switch ---
+        function switchInviteTab(tab) {
+            var isDept = tab === 'dept';
+            document.getElementById('invitePanelDept').style.display   = isDept ? '' : 'none';
+            document.getElementById('invitePanelManual').style.display  = isDept ? 'none' : '';
+            var tabDept   = document.getElementById('inviteTabDept');
+            var tabManual = document.getElementById('inviteTabManual');
+            tabDept.style.background   = isDept ? 'var(--primary)' : 'var(--bg-secondary)';
+            tabDept.style.color        = isDept ? '#fff' : 'var(--text-muted)';
+            tabManual.style.background = isDept ? 'var(--bg-secondary)' : 'var(--primary)';
+            tabManual.style.color      = isDept ? 'var(--text-muted)' : '#fff';
+        }
+
+        // --- Load departments into select ---
+        async function loadDepartmentsDropdown() {
+            var select = document.getElementById('deptSelect');
+            if (!select) return;
+            try {
+                var sb = getSupabase();
+                var res = await sb.rpc('get_department_list');
+                if (res.error || !res.data) { console.warn('Dept list error:', res.error); return; }
+                select.innerHTML = '<option value="">-- Select Department --</option>';
+                res.data.forEach(function(d) {
+                    var opt = document.createElement('option');
+                    opt.value = d.department;
+                    opt.textContent = d.department + ' (' + d.member_count + ')';
+                    select.appendChild(opt);
+                });
+            } catch(e) { console.warn('loadDepartmentsDropdown error:', e); }
+        }
+
+        // --- Load staff for selected department ---
+        async function loadDeptStaff() {
+            var dept = document.getElementById('deptSelect').value;
+            var listEl = document.getElementById('deptStaffList');
+            var itemsEl = document.getElementById('deptStaffItems');
+            var countEl = document.getElementById('deptStaffCount');
+            var addBtn  = document.getElementById('addSelectedBtn');
+            if (!dept) { listEl.style.display='none'; addBtn.style.display='none'; return; }
+
+            // Use cache
+            if (!deptStaffCache[dept]) {
+                itemsEl.innerHTML = '<div style="padding:16px;text-align:center;color:var(--text-muted);font-size:.82rem;">Loading......</div>';
+                listEl.style.display = '';
+                try {
+                    var sb = getSupabase();
+                    var res = await sb.rpc('get_staff_by_department', { p_department: dept });
+                    if (res.error || !res.data) throw res.error || new Error('No data');
+                    deptStaffCache[dept] = res.data;
+                } catch(e) {
+                    itemsEl.innerHTML = '<div style="padding:16px;text-align:center;color:var(--danger);font-size:.82rem;">Failed to load data</div>';
+                    return;
+                }
+            }
+
+            currentDeptStaff = deptStaffCache[dept];
+            var alreadyEmails = invitees.map(function(x){ return x.email; });
+            countEl.textContent = currentDeptStaff.length + ' members';
+            listEl.style.display = '';
+            addBtn.style.display = '';
+
+            itemsEl.innerHTML = currentDeptStaff.map(function(s, i) {
+                var already = alreadyEmails.indexOf(s.email) !== -1;
+                return '<label style="display:flex;align-items:flex-start;gap:8px;padding:7px 10px;border-radius:6px;cursor:pointer;' +
+                    (already ? 'opacity:.45;' : 'hover:background:#f1f5f9;') + '">' +
+                    '<input type="checkbox" data-idx="' + i + '" class="dept-staff-cb"' +
+                    (already ? ' checked disabled' : '') +
+                    ' style="margin-top:3px;accent-color:var(--primary);">' +
+                    '<div>' +
+                    '<div style="font-size:.83rem;font-weight:600;color:var(--text-primary);">' + Utils.escapeHtml(s.full_name) + '</div>' +
+                    '<div style="font-size:.75rem;color:var(--text-muted);">' + Utils.escapeHtml(s.designation) + ' · ' + Utils.escapeHtml(s.email) + '</div>' +
+                    '</div></label>';
+            }).join('');
+        }
+
+        function selectAllDeptStaff() {
+            document.querySelectorAll('.dept-staff-cb:not(:disabled)').forEach(function(cb){ cb.checked = true; });
+        }
+        function deselectAllDeptStaff() {
+            document.querySelectorAll('.dept-staff-cb:not(:disabled)').forEach(function(cb){ cb.checked = false; });
+        }
+
+        function addSelectedDeptStaff() {
+            var added = 0;
+            document.querySelectorAll('.dept-staff-cb:not(:disabled)').forEach(function(cb) {
+                if (!cb.checked) return;
+                var s = currentDeptStaff[parseInt(cb.dataset.idx)];
+                if (!s) return;
+                var dup = invitees.find(function(x){ return x.email === s.email; });
+                if (!dup) { invitees.push({ email: s.email, name: s.full_name }); added++; }
+            });
+            if (added > 0) {
+                Toast.success('Added', 'Added ' + added + ' participant(s)');
+                renderInvitees();
+                // Reload to mark already-added
+                loadDeptStaff();
+            } else {
+                Toast.warning('No Change', 'All selected are already added');
+            }
+        }
+
+        function inviteWholeDept() {
+            var dept = document.getElementById('deptSelect').value;
+            if (!dept) { Toast.warning('Notice', 'Please select a department first'); return; }
+            selectAllDeptStaff();
+            addSelectedDeptStaff();
+        }
+
+        // --- Manual add ---
+        function addInvitee() {
+            var email = document.getElementById('inviteEmail').value.trim();
+            var name = document.getElementById('inviteName').value.trim();
+            if (!email) { Toast.warning('Required', 'Enter email address'); return; }
+            if (invitees.find(function(x){ return x.email === email; })) {
+                Toast.warning('Duplicate', 'This email is already added'); return;
+            }
+            invitees.push({ email: email, name: name || email.split('@')[0] });
+            document.getElementById('inviteEmail').value = '';
+            document.getElementById('inviteName').value = '';
+            renderInvitees();
+        }
+
+        function removeInvitee(idx) {
+            invitees.splice(idx, 1);
+            renderInvitees();
+            // refresh dept checkboxes if dept panel is active
+            if (document.getElementById('invitePanelDept').style.display !== 'none') {
+                loadDeptStaff();
+            }
+        }
+
+        function clearAllInvitees() {
+            if (invitees.length === 0) return;
+            invitees = [];
+            renderInvitees();
+            loadDeptStaff();
+        }
+
+        function renderInvitees() {
+            var hdr = document.getElementById('inviteesHeader');
+            var lst = document.getElementById('inviteesList');
+            var cnt = document.getElementById('inviteeCountBadge');
+            if (invitees.length === 0) {
+                hdr.style.display = 'none';
+                lst.innerHTML = '';
+                return;
+            }
+            hdr.style.display = '';
+            cnt.textContent = invitees.length;
+            lst.innerHTML = invitees.map(function(inv, i) {
+                return '<span style="display:inline-flex;align-items:center;gap:5px;background:var(--primary);color:#fff;' +
+                    'padding:4px 10px;border-radius:20px;font-size:.76rem;font-weight:600;">' +
+                    '<span>' + Utils.escapeHtml(inv.name) + '</span>' +
+                    '<span style="opacity:.7;font-size:.7rem;">' + Utils.escapeHtml(inv.email) + '</span>' +
+                    '<span onclick="removeInvitee(' + i + ')" style="cursor:pointer;margin-left:3px;opacity:.8;' +
+                    'font-size:1rem;line-height:1;" title="Remove">&times;</span>' +
+                    '</span>';
+            }).join('');
+        }
+
+        // ===================== SUMMARY =====================
+        function showSummary() {
+            var dt = document.getElementById('bookingDate').value;
+            var st = document.getElementById('startTime').value;
+            var et = document.getElementById('endTime').value;
+            var title = document.getElementById('bookingTitle').value;
+            var desc = document.getElementById('bookingDescription').value;
+            var hospReq = document.getElementById('hospitalityCheck') ? document.getElementById('hospitalityCheck').checked : false;
+            var isRecurring = document.getElementById('recurringCheck').checked;
+            var recType = document.getElementById('recurrenceType').value;
+            var recEnd = document.getElementById('recurrenceEndDate').value;
+            var recDates = isRecurring ? Utils.generateRecurringDates(dt, recType, recEnd) : [];
+            var dur = Utils.calculateDuration(st, et);
+
+            var imgHtml = (selectedRoom && selectedRoom.image_url)
+                ? '<img src="' + Utils.escapeHtml(selectedRoom.image_url) + '" style="width:100%;height:100%;object-fit:cover;">'
+                : '<div style="width:100%;height:100%;background:' + (selectedRoom ? selectedRoom.color : '#6366F1') + ';display:flex;align-items:center;justify-content:center;font-size:1.8rem;color:#fff;border-radius:var(--radius-md);">🏢</div>';
+
+            var html = '<div style="max-width:520px;margin:0 auto;">';
+            html += '<div style="display:flex;gap:16px;align-items:center;padding:20px;background:var(--primary-50);border-radius:var(--radius-lg);border:1px solid var(--primary-100);margin-bottom:20px;">' +
+                '<div style="width:64px;height:64px;border-radius:var(--radius-md);overflow:hidden;flex-shrink:0;">' + imgHtml + '</div>' +
+                '<div><div style="font-weight:700;font-size:1.05rem;">' + Utils.escapeHtml(selectedRoom ? selectedRoom.name : '') + '</div>' +
+                '<div style="font-size:.82rem;color:var(--text-secondary);">📍 ' + Utils.escapeHtml(selectedRoom ? selectedRoom.location : '') + '</div></div></div>';
+
+            html += '<div class="booking-detail-row"><div class="booking-detail-icon">📌</div><div class="booking-detail-content"><div class="booking-detail-label">Title</div><div class="booking-detail-value">' + Utils.escapeHtml(title) + '</div></div></div>';
+            if (desc) html += '<div class="booking-detail-row"><div class="booking-detail-icon">📝</div><div class="booking-detail-content"><div class="booking-detail-label">Description</div><div class="booking-detail-value">' + Utils.escapeHtml(desc) + '</div></div></div>';
+            html += '<div class="booking-detail-row"><div class="booking-detail-icon">📅</div><div class="booking-detail-content"><div class="booking-detail-label">Date</div><div class="booking-detail-value">' + Utils.formatDate(dt) + '</div></div></div>';
+            html += '<div class="booking-detail-row"><div class="booking-detail-icon">⏰</div><div class="booking-detail-content"><div class="booking-detail-label">Time</div><div class="booking-detail-value">' + Utils.formatTime(st) + ' - ' + Utils.formatTime(et) + ' <span class="badge badge-info">' + dur + '</span></div></div></div>';
+            html += '<div class="booking-detail-row"><div class="booking-detail-icon">👥</div><div class="booking-detail-content"><div class="booking-detail-label">Attendees</div><div class="booking-detail-value">' + (document.getElementById('attendeesCount').value || 1) + ' people</div></div></div>';
+            if (isRecurring) html += '<div class="booking-detail-row"><div class="booking-detail-icon" style="background:#F3E8FF;color:#7C3AED;">🔄</div><div class="booking-detail-content"><div class="booking-detail-label">Recurring</div><div class="booking-detail-value">' + (APP_CONFIG.recurrence.types[recType] ? APP_CONFIG.recurrence.types[recType].label : recType) + ' — <strong>' + recDates.length + ' bookings</strong> until ' + Utils.formatDateShort(recEnd) + '</div></div></div>';
+            if (hospReq) { var ht = document.getElementById('hospitalityText') ? document.getElementById('hospitalityText').value : 'Requested'; html += '<div class="booking-detail-row"><div class="booking-detail-icon" style="background:var(--warning-light);color:var(--warning);">☕</div><div class="booking-detail-content"><div class="booking-detail-label">Hospitality</div><div class="booking-detail-value">' + Utils.escapeHtml(ht || 'Requested') + '</div></div></div>'; }
+            if (invitees.length > 0) html += '<div class="booking-detail-row"><div class="booking-detail-icon">✉</div><div class="booking-detail-content"><div class="booking-detail-label">Invitations (' + invitees.length + ')</div><div class="booking-detail-value">' + invitees.map(function(inv) { return '<span class="badge badge-secondary" style="margin:2px;">' + Utils.escapeHtml(inv.name) + '</span>'; }).join('') + '</div></div></div>';
+            if (selectedRoom && selectedRoom.requires_approval) {
+                html += '<div style="margin-top:16px;padding:14px 16px;background:#FEF3C7;border-radius:var(--radius-md);border:1px solid #FCD34D;display:flex;align-items:flex-start;gap:12px;">' +
+                    '<span style="font-size:1.4rem;line-height:1;">⏳</span>' +
+                    '<div><p style="font-size:.88rem;color:#92400E;font-weight:700;margin:0 0 4px;">This room requires admin approval</p>' +
+                    '<p style="font-size:.82rem;color:#B45309;margin:0;">Your booking will be submitted as <strong>Pending</strong>. An admin or manager will review it and you will be notified by email once a decision is made.</p></div>' +
+                '</div>';
+            } else {
+                html += '<div style="margin-top:20px;padding:16px;background:var(--success-light);border-radius:var(--radius-md);border:1px solid #A7F3D0;text-align:center;"><p style="font-size:.88rem;color:#065F46;font-weight:600;margin:0;">✅ Everything looks good! Click &quot;Confirm Booking&quot; to proceed.</p></div>';
+            }
+            html += '</div>';
+            document.getElementById('bookingSummary').innerHTML = html;
+        }
+
+        // ===================== CONFIRM BOOKING =====================
+        async function confirmBooking() {
+            // Rate limiting
+            if (!Security.rateLimit('confirm_booking', 5000)) {
+                Toast.warning('Please Wait', 'Your booking is being processed...');
+                return;
+            }
+
+            var btn = document.getElementById('confirmBookingBtn');
+            Loading.buttonStart(btn, 'Booking...');
+            var sb = getSupabase();
+            var hospReq = document.getElementById('hospitalityCheck') ? document.getElementById('hospitalityCheck').checked : false;
+            var isRecurring = document.getElementById('recurringCheck').checked;
+            var bDate = document.getElementById('bookingDate').value;
+            var bStartTime = document.getElementById('startTime').value;
+            var bEndTime = document.getElementById('endTime').value;
+            var bTitle = Security.sanitizeInput(document.getElementById('bookingTitle').value.trim());
+            var bDesc = Security.sanitizeInput(document.getElementById('bookingDescription').value.trim());
+            var bAttendees = parseInt(document.getElementById('attendeesCount').value) || 1;
+            var bNotes = Security.sanitizeInput(document.getElementById('bookingNotes').value.trim());
+            var bHospDetails = hospReq ? Security.sanitizeInput((document.getElementById('hospitalityText') ? document.getElementById('hospitalityText').value : '')) : '';
+
+            // Validation
+            if (!bTitle || bTitle.length < 2) {
+                Toast.warning('Invalid', 'Meeting title must be at least 2 characters');
+                Loading.buttonStop(btn);
+                return;
+            }
+            if (bAttendees < 1 || bAttendees > 9999) {
+                Toast.warning('Invalid', 'Attendees count is invalid');
+                Loading.buttonStop(btn);
+                return;
+            }
+
+            try {
+                var result = await sb.rpc('create_booking', {
+                    p_room_id: selectedRoom.id,
+                    p_title: bTitle,
+                    p_description: bDesc,
+                    p_booking_date: bDate,
+                    p_start_time: bStartTime,
+                    p_end_time: bEndTime,
+                    p_attendees_count: bAttendees,
+                    p_notes: bNotes,
+                    p_hospitality_requested: hospReq,
+                    p_hospitality_details: bHospDetails,
+                    p_recurrence_type: isRecurring ? document.getElementById('recurrenceType').value : 'none',
+                    p_recurrence_end_date: isRecurring ? document.getElementById('recurrenceEndDate').value : null
+                });
+
+                if (result.error) {
+                    Toast.error('Error', result.error.message || 'Booking failed');
+                    Loading.buttonStop(btn);
+                    return;
+                }
+
+                var data = result.data;
+                if (data && data.success) {
+                    var isPending = data.status === 'pending' || data.requires_approval === true;
+                    Toast.success(isPending ? 'Submitted!' : 'Booked!', data.message);
+
+                    // Reset email tracker before sending
+                    EmailService._resetTracker();
+
+                    var emailData = {
+                        title: bTitle,
+                        description: bDesc,
+                        booking_date: bDate,
+                        date: bDate,
+                        start_time: bStartTime,
+                        end_time: bEndTime,
+                        startTime: bStartTime,
+                        endTime: bEndTime,
+                        room_name: selectedRoom.name,
+                        roomName: selectedRoom.name,
+                        room_location: selectedRoom.location || '',
+                        roomLocation: selectedRoom.location || '',
+                        attendees_count: bAttendees,
+                        hospitality_requested: hospReq,
+                        hospitality_details: bHospDetails,
+                        booking_id: data.booking_id,
+                        recurrence_type: isRecurring ? document.getElementById('recurrenceType').value : 'none',
+                        organizerName: currentProfile.full_name,
+                        organizer_name: currentProfile.full_name,
+                        organizerEmail: currentProfile.email,
+                        organizer_email: currentProfile.email,
+                        booker_name: currentProfile.full_name,
+                        booker_email: currentProfile.email,
+                        status: data.status || 'confirmed',
+                        requires_approval: !!data.requires_approval
+                    };
+
+                    try {
+                        if (isPending) {
+                            // 1. Notify booker their request is pending
+                            console.log('[Booking] Sending pending notice to organizer:', currentProfile.email);
+                            await EmailService.sendBookingApprovalUpdate(emailData, 'pending', '', '');
+                            // 2. Notify admins/managers to review
+                            console.log('[Booking] Sending approval request to approvers');
+                            var apprRes = await EmailService.sendBookingApprovalRequest(emailData, currentProfile.id);
+                            if (!apprRes || !apprRes.success) {
+                                console.warn('[Booking] No approvers notified:', apprRes);
+                                Toast.warning('Pending', 'Booking submitted, but no approvers were notified. Contact admin.');
+                            }
+                        } else {
+                            // Standard confirmation email to booker
+                            console.log('[Booking] Sending confirmation to organizer:', currentProfile.email);
+                            await EmailService.sendBookingConfirmation(emailData, {
+                                full_name: currentProfile.full_name,
+                                name: currentProfile.full_name,
+                                email: currentProfile.email
+                            });
+                        }
+                    } catch(e) {
+                        console.warn('[Email] Booking notification failed:', e);
+                    }
+
+                    try {
+                        // Add invitees to DB and send invitation emails
+                        if (invitees.length > 0 && data.booking_id) {
+                            console.log('[Booking] Adding invitees to database:', invitees.length);
+                            for (var i = 0; i < invitees.length; i++) {
+                                await sb.from('booking_invitations').insert({
+                                    booking_id: data.booking_id,
+                                    email: invitees[i].email,
+                                    name: invitees[i].name
+                                });
+                            }
+                            console.log('[Booking] Sending invitation emails');
+                            await EmailService.sendInvitation(emailData, invitees);
+                        }
+                    } catch(e) { 
+                        console.warn('[Email] Invitation failed:', e); 
+                    }
+
+                    try {
+                        // Send hospitality request to approvers
+                        if (hospReq) {
+                            console.log('[Booking] ========== HOSPITALITY REQUEST PROCESS ==========');
+                            console.log('[Booking] Requester:', currentProfile.full_name, currentProfile.email);
+                            console.log('[Booking] Meeting:', bTitle);
+                            console.log('[Booking] Hospitality Details:', bHospDetails);
+                            console.log('[Booking] Booking ID:', data.booking_id);
+                            
+                            var hospResult = await EmailService.sendHospitalityRequestToApprovers(
+                                emailData, 
+                                currentProfile.id
+                            );
+                            
+                            console.log('[Booking] Hospitality result:', hospResult);
+
+                            if (!hospResult || !hospResult.success) {
+                                console.error('[Booking] ❌ Hospitality request failed:', hospResult);
+                                
+                                if (hospResult && hospResult.reason === 'no_approvers') {
+                                    Toast.warning(
+                                        'Hospitality Notice',
+                                        '⚠️ Your booking is confirmed, but there are NO approvers configured in the system. Please contact your administrator.'
+                                    );
+                                } else if (hospResult && hospResult.reason === 'no_valid_recipients') {
+                                    Toast.warning(
+                                        'Hospitality Notice',
+                                        '⚠️ Your booking is confirmed, but no approvers have valid email addresses. Please contact your administrator.'
+                                    );
+                                } else {
+                                    Toast.warning(
+                                        'Booking Confirmed',
+                                        'Your booking is confirmed. Hospitality request notification may not have been delivered. Please contact an administrator.'
+                                    );
+                                }
+                            } else {
+                                console.log('[Booking] ✅ Hospitality request sent successfully');
+                                console.log('[Booking] Notified approvers:', hospResult.recipientCount);
+                                Toast.success(
+                                    'Booking & Hospitality Confirmed',
+                                    'Your booking is confirmed and ' + (hospResult.recipientCount || 'approvers') + ' administrator(s) have been notified.'
+                                );
+                            }
+                            
+                            console.log('[Booking] ========== END HOSPITALITY PROCESS ==========');
+                        }
+                    } catch(e) { 
+                        console.error('[Booking] ❌ Hospitality request EXCEPTION:', e);
+                        Toast.warning(
+                            'Booking Confirmed',
+                            'Your booking is confirmed but there was an error sending the hospitality notification.'
+                        );
+                    }
+
+                    setTimeout(function() { 
+                        window.location.href = 'my-bookings.html'; 
+                    }, 1500);
+                } else {
+                    Toast.error('Failed', (data && data.message) ? data.message : 'Booking failed');
+                    Loading.buttonStop(btn);
+                }
+            } catch (err) {
+                console.error('Booking error:', err);
+                Toast.error('Error', err.message || 'An unexpected error occurred');
+                Loading.buttonStop(btn);
+            }
+        }
+    </script>
+</body>
+</html>

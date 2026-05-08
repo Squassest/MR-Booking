@@ -1,0 +1,93 @@
+<!-- register.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Account | College of Nursing Room Booking</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+    <style>
+        .auth-logo-banner {
+            background:linear-gradient(135deg,#6C5CE7,#6C5CE7);
+            border-radius:16px;padding:16px 28px;margin-bottom:20px;
+            display:flex;align-items:center;justify-content:center;gap:14px;
+            box-shadow:0 4px 20px rgba(108,92,231,.25);
+        }
+        .auth-logo-banner img {
+            height:44px;max-width:160px;object-fit:contain;
+            filter:brightness(1) drop-shadow(0 1px 4px rgba(0,0,0,.25));
+        }
+        .auth-logo-banner .logo-divider {
+            width:1px;height:32px;background:rgba(255,255,255,.2);
+        }
+        .auth-logo-banner .logo-label {
+            color:rgba(167,243,208,.9);font-size:.7rem;font-weight:600;
+            letter-spacing:.5px;text-transform:uppercase;line-height:1.4;
+        }
+    </style>
+	<script>
+        (function(){
+            var v = new Date().getTime();
+            ['css/styles.css'].forEach(function(f){
+                var link = document.createElement('link');
+                link.rel = 'stylesheet'; 
+                link.href = f + '?v=' + v;
+                document.head.appendChild(link);
+            });
+        })();
+		
+		
+    </script>
+</head>
+<body>
+    <div class="auth-page">
+        <div class="auth-bg-shapes"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="auth-container" style="max-width:500px;">
+            <div class="auth-card">
+                <div class="auth-logo">
+                    <div class="auth-logo-banner">
+                        <img src="https://www.squ.edu.om/Portals/24/SRC/nur_logo.png" alt="SQU"
+                             onerror="this.parentElement.innerHTML='<span style=\'font-size:1.8rem\'>🏥</span><div class=\'logo-divider\'></div><div class=\'logo-label\'>College of<br>Nursing</div>'">
+                        <div class="logo-divider"></div>
+                        <div class="logo-label">Room<br>Booking</div>
+                    </div>
+                    <h1>Create Account</h1>
+                    <p>Join the Room Booking System</p>
+                </div>
+                <form id="registerForm" autocomplete="on">
+                    <div class="form-group">
+                        <label class="form-label">Full Name <span class="required">*</span></label>
+                        <div class="input-wrapper"><input type="text" class="form-control has-icon" id="regFullName" placeholder="Enter your full name" minlength="3" required><span class="input-icon">👤</span></div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">University Email <span class="required">*</span></label>
+                        <div class="input-wrapper"><input type="email" class="form-control has-icon" id="regEmail" placeholder="example@squ.edu.om" autocomplete="email" required><span class="input-icon">✉</span></div>
+                        <span class="form-hint">Accepts @squ.edu.om and @student.squ.edu.om</span>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                        <div class="form-group"><label class="form-label">Phone</label><div class="input-wrapper"><input type="tel" class="form-control has-icon" id="regPhone" placeholder="9XXXXXXX"><span class="input-icon">📱</span></div></div>
+                        <div class="form-group"><label class="form-label">Department</label><div class="input-wrapper"><input type="text" class="form-control has-icon" id="regDepartment" placeholder="e.g. Nursing"><span class="input-icon">🏢</span></div></div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Password <span class="required">*</span></label>
+                        <div class="input-wrapper"><input type="password" class="form-control has-icon has-icon-right" id="regPassword" placeholder="Min 6 characters" minlength="6" autocomplete="new-password" required><span class="input-icon">🔒</span><button type="button" class="password-toggle" onclick="togglePassword('regPassword')">Show</button></div>
+                        <div style="margin-top:6px;"><div style="height:4px;background:var(--gray-200);border-radius:4px;overflow:hidden;"><div id="passwordStrength" style="height:100%;width:0;transition:all .3s;border-radius:4px;"></div></div><span id="passwordStrengthText" style="font-size:.73rem;"></span></div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Confirm Password <span class="required">*</span></label>
+                        <div class="input-wrapper"><input type="password" class="form-control has-icon" id="regConfirmPassword" placeholder="Re-enter your password" minlength="6" autocomplete="new-password" required><span class="input-icon">🔒</span></div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-top:8px;">Create Account →</button>
+                </form>
+                <div class="auth-divider">or</div>
+                <div class="auth-footer-text">Already have an account? <a href="login.html">Sign In</a></div>
+                <div style="text-align:center;margin-top:14px;"><a href="index.html" style="font-size:.82rem;color:var(--text-muted);">← Back to Home</a></div>
+            </div>
+            <div style="text-align:center;margin-top:18px;"><p style="color:rgba(255,255,255,0.4);font-size:.75rem;">Designed by Hisham Al Haimli</p></div>
+        </div>
+    </div>
+</body>
+</html>

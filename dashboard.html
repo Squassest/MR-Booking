@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | College of Nursing Room Booking</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="icon" href="https://www.squ.edu.om/Portals/24/SRC/nur_logo.png">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+	<script>
+        (function(){
+            var v = new Date().getTime();
+            ['css/styles.css'].forEach(function(f){
+                var link = document.createElement('link');
+                link.rel = 'stylesheet'; 
+                link.href = f + '?v=' + v;
+                document.head.appendChild(link);
+            });
+        })();
+		
+		
+    </script>
+    <style>
+        .nurse-hero-banner {
+            background: linear-gradient(135deg, #6C5CE7 0%, #6C5CE7 40%, #A29BFE 70%, #A29BFE 100%);
+            border-radius: 20px;
+            margin-bottom: 24px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 8px 32px rgba(108,92,231,.35);
+            animation: bannerShimmer 8s ease-in-out infinite alternate;
+        }
+        @keyframes bannerShimmer {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 100% 50%; }
+        }
+        .nurse-hero-banner::before {
+            content:''; position:absolute; top:-60px; right:-60px;
+            width:300px; height:300px; border-radius:50%; background:rgba(255,255,255,.04);
+        }
+        .nurse-hero-banner::after {
+            content:''; position:absolute; bottom:-40px; left:-40px;
+            width:200px; height:200px; border-radius:50%; background:rgba(167,243,208,.06);
+        }
+        .nurse-hero-inner { display:flex; align-items:center; position:relative; z-index:1; }
+        .nurse-logo-panel {
+            background:rgba(255,255,255,.09); border-right:1px solid rgba(255,255,255,.12);
+            padding:26px 36px; display:flex; align-items:center; justify-content:center;
+            min-width:250px; backdrop-filter:blur(8px);
+        }
+        .nurse-logo-panel img { height:76px; max-width:210px; object-fit:contain; filter:drop-shadow(0 2px 8px rgba(0,0,0,.25)); }
+        .nurse-hero-content { padding:28px 32px; flex:1; }
+        .greet-label { font-size:.72rem; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:rgba(167,243,208,1); margin-bottom:5px; }
+        .nurse-hero-content h1 { font-family:'Playfair Display',Georgia,serif; font-size:1.7rem; font-weight:700; color:#fff; margin:0 0 4px 0; }
+        .hero-subtitle { font-size:.84rem; color:rgba(167,243,208,.85); margin-bottom:18px; }
+        .hero-quick-btns { display:flex; gap:10px; flex-wrap:wrap; }
+        .hero-btn { display:inline-flex; align-items:center; gap:6px; padding:8px 18px; border-radius:8px; font-size:.82rem; font-weight:600; text-decoration:none; transition:all .18s; border:none; cursor:pointer; }
+        .hero-btn-primary { background:#fff; color:#6C5CE7; }
+        .hero-btn-primary:hover { background:#E8DAEF; transform:translateY(-1px); }
+        .hero-btn-ghost { background:rgba(255,255,255,.12); color:#fff; border:1px solid rgba(255,255,255,.2); }
+        .hero-btn-ghost:hover { background:rgba(255,255,255,.22); transform:translateY(-1px); }
+        .hero-date-badge { position:absolute; top:18px; right:22px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.15); border-radius:10px; padding:8px 16px; text-align:center; backdrop-filter:blur(8px); }
+        .hero-date-day { font-size:2rem; font-weight:700; color:#fff; line-height:1; }
+        .hero-date-info { font-size:.7rem; color:rgba(167,243,208,.9); margin-top:2px; }
+
+        .stats-grid-v5 { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px; }
+        .stat-v5 { background:var(--card-bg); border:1px solid var(--border-color); border-radius:16px; padding:18px 20px; display:flex; align-items:center; gap:14px; transition:box-shadow .2s,transform .2s; position:relative; overflow:hidden; }
+        .stat-v5:hover { box-shadow:0 6px 24px rgba(0,0,0,.08); transform:translateY(-3px); }
+        .stat-v5::after { content:''; position:absolute; top:0; right:0; width:80px; height:80px; border-radius:50%; opacity:.06; background:currentColor; transform:translate(30%,-30%); }
+        .stat-v5-icon { width:50px; height:50px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:1.4rem; flex-shrink:0; }
+        .stat-v5-label { font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); margin-bottom:3px; }
+        .stat-v5-value { font-size:1.8rem; font-weight:700; color:var(--text-primary); line-height:1; }
+
+        .today-timeline { display:flex; flex-direction:column; gap:10px; }
+        .timeline-item { display:flex; gap:12px; align-items:flex-start; padding:13px 15px; border-radius:12px; background:var(--bg-secondary); border:1px solid var(--border-color); transition:background .15s; }
+        .timeline-item:hover { background:var(--hover-bg); transform:translateX(4px); }
+        .timeline-dot { width:10px; height:10px; border-radius:50%; margin-top:5px; flex-shrink:0; transition: box-shadow .3s; }
+        .timeline-time { font-size:.76rem; font-weight:700; color:var(--text-secondary); min-width:88px; flex-shrink:0; line-height:1.4; }
+        .timeline-body { flex:1; min-width:0; }
+        .timeline-title { font-weight:600; font-size:.86rem; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .timeline-meta { font-size:.74rem; color:var(--text-muted); margin-top:3px; }
+        .timeline-live { background:linear-gradient(135deg,#E8DAEF,#ecfdf5); border-color:#6ee7b7; animation: liveGlow 2s ease-in-out infinite; }
+        @keyframes liveGlow { 0%,100%{ box-shadow: 0 0 0 0 rgba(162,155,254,.1); } 50%{ box-shadow: 0 0 12px 2px rgba(162,155,254,.15); } }
+
+        .hosp-alert-bar { background:linear-gradient(135deg,#fffbeb,#fef3c7); border:1px solid #fde68a; border-radius:12px; padding:13px 18px; display:flex; align-items:center; gap:12px; margin-bottom:20px; }
+        .hosp-alert-bar .hosp-text { flex:1; font-size:.84rem; color:#92400e; }
+
+        .dash-two-col { display:grid; grid-template-columns:1fr 320px; gap:22px; }
+
+        @media(max-width:1100px){ .stats-grid-v5{grid-template-columns:repeat(2,1fr);} }
+        @media(max-width:1024px){ .dash-two-col{grid-template-columns:1fr;} }
+        @media(max-width:768px){
+            .nurse-hero-inner{flex-direction:column;} .nurse-logo-panel{border-right:none;border-bottom:1px solid rgba(255,255,255,.12);width:100%;min-width:0;padding:20px;}
+            .nurse-hero-content{padding:20px;} .nurse-hero-content h1{font-size:1.35rem;} .hero-date-badge{display:none;} .stats-grid-v5{grid-template-columns:repeat(2,1fr);}
+        }
+        @media(max-width:480px){ .stats-grid-v5{grid-template-columns:1fr;} }
+    </style>
+</head>
+<body>
+<div class="app-layout" id="appLayout">
+    <div id="sidebarContainer"></div>
+    <main class="main-content">
+        <div id="headerContainer"></div>
+        <div class="content-area">
+
+            <!-- Hero Banner -->
+            <div class="nurse-hero-banner">
+                <div class="nurse-hero-inner">
+                    <div class="nurse-logo-panel">
+                        <img src="https://www.squ.edu.om/Portals/24/SRC/nur_logo.png" alt="College of Nursing SQU"
+                             onerror="this.parentElement.innerHTML='<div style=\'color:#a7f3d0;text-align:center;font-weight:700;font-size:.95rem\'>🏥 College of Nursing<br><span style=\'font-size:.75rem;opacity:.7\'>Sultan Qaboos University</span></div>'">
+                    </div>
+                    <div class="nurse-hero-content">
+                        <div class="greet-label">Welcome Back</div>
+                        <h1 id="heroName">Room Booking System</h1>
+                        <p class="hero-subtitle" id="heroSubtitle">College of Nursing · Sultan Qaboos University</p>
+                        <div class="hero-quick-btns">
+                            <a href="book-room.html" class="hero-btn hero-btn-primary">➕ New Booking</a>
+                            <a href="calendar.html" class="hero-btn hero-btn-ghost">📅 Calendar</a>
+                            <a href="my-bookings.html" class="hero-btn hero-btn-ghost">📋 My Bookings</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="hero-date-badge">
+                    <div class="hero-date-day" id="heroDayNum">—</div>
+                    <div class="hero-date-info" id="heroDayInfo">— —</div>
+                </div>
+            </div>
+
+            <!-- Pending Hospitality Alert -->
+            <div class="hosp-alert-bar d-none" id="hospAlertBar">
+                <div style="font-size:1.3rem;">☕</div>
+                <div class="hosp-text"><strong id="hospAlertCount">0</strong> pending hospitality request(s) awaiting approval.</div>
+                <a href="hospitality.html" class="btn btn-sm btn-warning" style="white-space:nowrap;">Review Now →</a>
+            </div>
+
+            <!-- Stats -->
+            <div class="stats-grid-v5" id="statsGrid">
+                <div class="stat-v5"><div class="stat-v5-icon" style="background:#E8DAEF;">🏢</div><div><div class="stat-v5-label">Rooms</div><div class="stat-v5-value">—</div></div></div>
+                <div class="stat-v5"><div class="stat-v5-icon" style="background:#EAD1DC;">📅</div><div><div class="stat-v5-label">Today</div><div class="stat-v5-value">—</div></div></div>
+                <div class="stat-v5"><div class="stat-v5-icon" style="background:#fef3c7;">📈</div><div><div class="stat-v5-label">This Week</div><div class="stat-v5-value">—</div></div></div>
+                <div class="stat-v5"><div class="stat-v5-icon" style="background:#ede9fe;">📊</div><div><div class="stat-v5-label">Total</div><div class="stat-v5-value">—</div></div></div>
+            </div>
+
+            <!-- Two columns -->
+            <div class="dash-two-col">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title"><span class="card-icon">📅</span> Today's Bookings <span class="badge badge-info" id="todayCount" style="font-size:.7rem;margin-left:8px;">0</span></h3>
+                        <a href="calendar.html" class="btn btn-sm btn-ghost">Calendar →</a>
+                    </div>
+                    <div class="card-body" id="todayBookings"><div class="skeleton skeleton-text"></div></div>
+                </div>
+
+                <div style="display:flex;flex-direction:column;gap:18px;">
+                    <div class="card">
+                        <div class="card-header"><h3 class="card-title"><span class="card-icon">⚡</span> Quick Actions</h3></div>
+                        <div class="card-body" style="display:flex;flex-direction:column;gap:8px;">
+                            <a href="book-room.html" class="btn btn-primary btn-block" style="font-size:.85rem;">➕ Book a Room</a>
+                            <a href="my-bookings.html" class="btn btn-secondary btn-block" style="font-size:.85rem;">📋 My Bookings</a>
+                            <a href="calendar.html" class="btn btn-secondary btn-block" style="font-size:.85rem;">📅 Calendar</a>
+                            <a href="analytics.html" class="btn btn-secondary btn-block" style="font-size:.85rem;">📈 Analytics</a>
+                            <div id="adminQuickActions"></div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header" style="padding-bottom:0;"><h3 class="card-title" style="font-size:.88rem;"><span class="card-icon">🔜</span> Next Booking</h3></div>
+                        <div class="card-body" id="nextBookingWidget"><div class="skeleton skeleton-text"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Upcoming Bookings -->
+            <div class="card mt-24">
+                <div class="card-header">
+                    <h3 class="card-title"><span class="card-icon">📋</span> My Upcoming Bookings</h3>
+                    <a href="my-bookings.html" class="btn btn-sm btn-ghost">View All →</a>
+                </div>
+                <div class="card-body" id="upcomingBookings"><div class="skeleton skeleton-text"></div></div>
+            </div>
+
+        </div>
+    </main>
+</div>
+<script>
+let currentProfile = null;
+document.addEventListener('DOMContentLoaded', async () => {
+    var now = new Date();
+    document.getElementById('heroDayNum').textContent = now.getDate();
+    document.getElementById('heroDayInfo').textContent = now.toLocaleDateString('en-US',{month:'short'}) + ' · ' + now.toLocaleDateString('en-US',{weekday:'short'}).toUpperCase();
+
+    const r = await initProtectedPage('dashboard', 'Dashboard', 'Welcome to the Room Booking System');
+    if (!r) return;
+    currentProfile = r.profile;
+
+    var firstName = (currentProfile.full_name || '').split(' ')[0] || 'there';
+    document.getElementById('heroName').textContent = 'Hello, ' + firstName + ' 👋';
+    document.getElementById('heroSubtitle').textContent = (APP_CONFIG.roles[currentProfile.role]?.label || 'User') + ' · ' + APP_CONFIG.universityShort;
+
+    if (Permissions.canViewAllBookings(currentProfile.role, currentProfile) ||
+        Permissions.canApproveBookings(currentProfile.role, currentProfile) ||
+        Permissions.canManageHospitality(currentProfile.role, currentProfile)) {
+        var adminHTML = '<hr style="margin:4px 0;border-color:var(--border-color);">';
+        if (Permissions.canViewAllBookings(currentProfile.role, currentProfile)) {
+            adminHTML += '<a href="all-bookings.html" class="btn btn-secondary btn-block" style="font-size:.85rem;">📚 All Bookings</a>';
+        }
+        if (Permissions.canApproveBookings(currentProfile.role, currentProfile)) {
+            adminHTML += '<a href="pending-approvals.html" class="btn btn-secondary btn-block" style="font-size:.85rem;">⏳ Pending Approvals</a>';
+        }
+        if (Permissions.canManageHospitality(currentProfile.role, currentProfile)) {
+            adminHTML += '<a href="hospitality.html" class="btn btn-secondary btn-block" style="font-size:.85rem;">☕ Hospitality</a>';
+        }
+        document.getElementById('adminQuickActions').innerHTML = adminHTML;
+    } else if (Permissions.canDeliverHospitality(currentProfile.role, currentProfile)) {
+        document.getElementById('adminQuickActions').innerHTML =
+            '<hr style="margin:4px 0;border-color:var(--border-color);">' +
+            '<a href="hospitality.html" class="btn btn-secondary btn-block" style="font-size:.85rem;">☕ My Preparations</a>';
+    }
+
+    await loadStats();
+    await loadToday();
+    await loadUpcoming();
+    await loadNextBooking();
+    RealtimeManager.subscribeToBookings(() => { loadStats(); loadToday(); loadUpcoming(); loadNextBooking(); });
+    RealtimeManager.subscribeToNotifications(currentProfile.id);
+});
+
+async function loadStats() {
+    const { data } = await getSupabase().rpc('get_dashboard_stats');
+    if (!data) return;
+    if (Permissions.canManageHospitality(currentProfile.role, currentProfile) && data.pending_hospitality > 0) {
+        document.getElementById('hospAlertCount').textContent = data.pending_hospitality;
+        document.getElementById('hospAlertBar').classList.remove('d-none');
+    }
+    var icons=['🏢','📅','📈','📊'], colors=['#E8DAEF','#EAD1DC','#fef3c7','#ede9fe'];
+    var labels=['Available Rooms','Today\'s Bookings','This Week','Total Bookings'];
+    var vals=[data.total_rooms||0, data.today_bookings||0, data.week_bookings||0, data.total_bookings||0];
+    document.getElementById('statsGrid').innerHTML = vals.map(function(v,i){
+        return '<div class="stat-v5 stagger-item"><div class="stat-v5-icon" style="background:'+colors[i]+'">'+icons[i]+'</div>' +
+               '<div><div class="stat-v5-label">'+labels[i]+'</div><div class="stat-v5-value">'+v+'</div></div></div>';
+    }).join('');
+}
+
+async function loadToday() {
+    const { data, error } = await getSupabase().rpc('get_today_bookings');
+    const c = document.getElementById('todayBookings');
+    // FIX: Exclude cancelled & rejected bookings from "live" today's list
+    var live = (data || []).filter(function(b){ return b.status !== 'cancelled' && b.status !== 'rejected'; });
+    document.getElementById('todayCount').textContent = live.length;
+    if (error || !live.length) {
+        c.innerHTML = '<div class="empty-state" style="padding:32px;"><div class="empty-state-icon">📅</div><h4>No bookings today</h4><a href="book-room.html" class="btn btn-primary btn-sm mt-12">+ Book a Room</a></div>';
+        return;
+    }
+    var nowMins = new Date().getHours()*60+new Date().getMinutes();
+    c.innerHTML = '<div class="today-timeline">' + live.map(function(b) {
+        var s=b.start_time||'00:00', e=b.end_time||'00:00';
+        var sM=parseInt(s.split(':')[0])*60+parseInt(s.split(':')[1]);
+        var eM=parseInt(e.split(':')[0])*60+parseInt(e.split(':')[1]);
+        var live = nowMins>=sM && nowMins<eM;
+        return '<div class="timeline-item stagger-item '+(live?'timeline-live':'')+'">'+
+            '<div class="timeline-dot" style="background:'+(b.room_color||'#A29BFE')+';'+(live?'box-shadow:0 0 0 3px '+(b.room_color||'#A29BFE')+'40;':'')+'"></div>'+
+            '<div class="timeline-time">'+Utils.formatTime(s)+'<br>'+Utils.formatTime(e)+(live?'<br><span style="color:#A29BFE;font-size:.68rem;font-weight:700;">● LIVE</span>':'')+'</div>'+
+            '<div class="timeline-body">'+
+                '<div class="timeline-title">'+Utils.escapeHtml(b.title)+'</div>'+
+                '<div class="timeline-meta">🏢 '+Utils.escapeHtml(b.room_name||'')+' · 👤 '+Utils.escapeHtml(b.booker_name||'')+(b.hospitality_requested?' · '+Utils.getHospitalityBadge(b.hospitality_status):'')+'</div>'+
+            '</div>'+
+            Utils.getStatusBadge(b.status)+'</div>';
+    }).join('')+'</div>';
+}
+
+async function loadNextBooking() {
+    const { data } = await getSupabase().rpc('get_my_bookings_v2');
+    const c = document.getElementById('nextBookingWidget');
+    var today = Utils.getTodayDate();
+    var ups = (data||[]).filter(b=>b.booking_date>=today && b.status!=='cancelled' && b.status!=='rejected');
+    ups.sort((a,b)=>(a.booking_date+a.start_time).localeCompare(b.booking_date+b.start_time));
+    var next=ups[0];
+    if(!next){c.innerHTML='<p style="font-size:.82rem;color:var(--text-muted);">No upcoming bookings</p>';return;}
+    var isToday=next.booking_date===today;
+    c.innerHTML='<div style="display:flex;align-items:center;gap:10px;">'+
+        '<div style="width:42px;height:42px;border-radius:10px;background:linear-gradient(135deg,#E8DAEF,#a7f3d0);display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;">🏢</div>'+
+        '<div style="flex:1;min-width:0;">'+
+            '<div style="font-weight:700;font-size:.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+Utils.escapeHtml(next.title)+'</div>'+
+            '<div style="font-size:.74rem;color:var(--text-muted);">'+(isToday?'<span style="color:#A29BFE;font-weight:600;">Today</span>':Utils.formatDateShort(next.booking_date))+' · '+Utils.formatTime(next.start_time)+'</div>'+
+            '<div style="font-size:.74rem;color:var(--text-muted);">'+Utils.escapeHtml(next.room_name||'')+'</div>'+
+        '</div></div>';
+}
+
+async function loadUpcoming() {
+    const { data, error } = await getSupabase().rpc('get_my_bookings_v2');
+    const c = document.getElementById('upcomingBookings');
+    if (error){c.innerHTML='<p class="text-danger">Failed to load</p>';return;}
+    const today=Utils.getTodayDate();
+    const ups=(data||[]).filter(b=>b.booking_date>=today && b.status!=='cancelled' && b.status!=='rejected').slice(0,6);
+    if(!ups.length){c.innerHTML='<div class="empty-state" style="padding:28px;"><div class="empty-state-icon">📋</div><h4>No upcoming bookings</h4><a href="book-room.html" class="btn btn-primary btn-sm mt-12">+ Book a Room</a></div>';return;}
+    c.innerHTML='<div class="table-container"><table class="data-table"><thead><tr><th>Title</th><th>Room</th><th>Date</th><th>Time</th><th>Hospitality</th><th>Status</th></tr></thead><tbody>'+
+        ups.map(function(b){
+            var isToday=b.booking_date===today;
+            return '<tr class="stagger-item"><td><strong style="color:var(--primary);">'+Utils.escapeHtml(b.title)+'</strong>'+(isToday?'<span class="badge badge-primary" style="font-size:.6rem;margin-left:4px;">Today</span>':'')+'</td>'+
+                '<td><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+(b.room_color||'#6366F1')+';margin-right:5px;"></span>'+Utils.escapeHtml(b.room_name||'')+'</td>'+
+                '<td style="'+(isToday?'color:var(--primary);font-weight:700;':'')+'">'+Utils.formatDateShort(b.booking_date)+'</td>'+
+                '<td>'+Utils.formatTime(b.start_time)+' - '+Utils.formatTime(b.end_time)+'</td>'+
+                '<td>'+(b.hospitality_requested?Utils.getHospitalityBadge(b.hospitality_status):'-')+'</td>'+
+                '<td>'+Utils.getStatusBadge(b.status)+'</td></tr>';
+        }).join('')+'</tbody></table></div>';
+}
+</script>
+</body>
+</html>

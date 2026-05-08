@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Rooms | College of Nursing Room Booking</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+	<script>
+        (function(){
+            var v = new Date().getTime();
+            ['css/styles.css'].forEach(function(f){
+                var link = document.createElement('link');
+                link.rel = 'stylesheet'; 
+                link.href = f + '?v=' + v;
+                document.head.appendChild(link);
+            });
+        })();
+		
+		
+    </script>
+</head>
+<body>
+    <div class="app-layout" id="appLayout">
+        <div id="sidebarContainer"></div>
+        <main class="main-content">
+            <div id="headerContainer"></div>
+            <div class="content-area">
+                <div style="display:grid;grid-template-columns:1fr 2fr;gap:22px;">
+                    <!-- Profile Card -->
+                    <div class="card" style="text-align:center;">
+                        <div class="card-body" style="padding:36px 22px;">
+                            <div class="sidebar-avatar" id="pAvatar" style="width:80px;height:80px;font-size:2rem;margin:0 auto 14px;"></div>
+                            <h3 id="pName" style="margin-bottom:3px;"></h3>
+                            <p id="pEmail" style="color:var(--text-secondary);font-size:.85rem;margin-bottom:10px;"></p>
+                            <div id="pRole" style="margin-bottom:14px;"></div>
+                            <div style="padding:14px;background:var(--gray-50);border-radius:var(--radius-md);margin-bottom:12px;">
+                                <div style="font-size:.78rem;color:var(--text-muted);margin-bottom:3px;">Member Since</div>
+                                <div style="font-weight:600;" id="pSince"></div>
+                            </div>
+                            <div style="padding:14px;background:var(--gray-50);border-radius:var(--radius-md);">
+                                <div style="font-size:.78rem;color:var(--text-muted);margin-bottom:3px;">Last Login</div>
+                                <div style="font-weight:600;" id="pLastLogin"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Edit Forms -->
+                    <div>
+                        <div class="card">
+                            <div class="card-header"><h3 class="card-title"><span class="card-icon">&#9998;</span> Edit Profile</h3></div>
+                            <div class="card-body">
+                                <form id="profileForm">
+                                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                                        <div class="form-group"><label class="form-label">Full Name</label><input type="text" class="form-control" id="editName" required></div>
+                                        <div class="form-group"><label class="form-label">Phone</label><input type="tel" class="form-control" id="editPhone"></div>
+                                        <div class="form-group"><label class="form-label">Department</label><input type="text" class="form-control" id="editDept"></div>
+                                        <div class="form-group"><label class="form-label">Job Title</label><input type="text" class="form-control" id="editJob"></div>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary mt-16" id="saveProfileBtn">Save Changes</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="card mt-24">
+                            <div class="card-header"><h3 class="card-title"><span class="card-icon">&#128274;</span> Change Password</h3></div>
+                            <div class="card-body">
+                                <form id="passwordForm">
+                                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                                        <div class="form-group"><label class="form-label">New Password</label><input type="password" class="form-control" id="newPass" minlength="6" placeholder="Min 6 characters" required></div>
+                                        <div class="form-group"><label class="form-label">Confirm Password</label><input type="password" class="form-control" id="confirmPass" minlength="6" placeholder="Re-enter password" required></div>
+                                    </div>
+                                    <button type="submit" class="btn btn-warning mt-16" id="changePassBtn">Change Password</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <!-- Booking Stats -->
+                        <div class="card mt-24">
+                            <div class="card-header"><h3 class="card-title"><span class="card-icon">&#128200;</span> My Statistics</h3></div>
+                            <div class="card-body" id="myStats">
+                                <div class="skeleton skeleton-text"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script>
+        let currentProfile = null;
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const r = await initProtectedPage('profile', 'Profile', 'Manage your account settings');
+            if (!r) return;
+            currentProfile = r.profile;
+            fillProfile();
+            loadMyStats();
+
+            document.getElementById('profileForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('saveProfileBtn');
+                Loading.buttonStart(btn);
+                const res = await Auth.updateProfile({
+                    full_name: document.getElementById('editName').value,
+                    phone: document.getElementById('editPhone').value,
+                    department: document.getElementById('editDept').value,
+                    job_title: document.getElementById('editJob').value,
+                });
+                if (res.success) { Toast.success('Done', res.message); setTimeout(() => location.reload(), 1000); }
+                else Toast.error('Error', res.message);
+                Loading.buttonStop(btn);
+            });
+
+            document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const np = document.getElementById('newPass').value;
+                const cp = document.getElementById('confirmPass').value;
+                if (np !== cp) { Toast.warning('Mismatch', 'Passwords do not match'); return; }
+                if (np.length < 6) { Toast.warning('Too Short', 'Password must be at least 6 characters'); return; }
+                const btn = document.getElementById('changePassBtn');
+                Loading.buttonStart(btn);
+                const res = await Auth.updatePassword(np);
+                if (res.success) { Toast.success('Done', res.message); document.getElementById('passwordForm').reset(); }
+                else Toast.error('Error', res.message);
+                Loading.buttonStop(btn);
+            });
+        });
+
+        function fillProfile() {
+            document.getElementById('pAvatar').textContent = Utils.getInitials(currentProfile.full_name);
+            document.getElementById('pName').textContent = currentProfile.full_name || 'User';
+            document.getElementById('pEmail').textContent = currentProfile.email || '';
+            document.getElementById('pRole').innerHTML = Utils.getRoleBadge(currentProfile.role);
+
+            // Fix: Member Since date
+            document.getElementById('pSince').textContent = Utils.formatDateFromTimestamp(currentProfile.created_at) || 'N/A';
+
+            // Last Login
+            document.getElementById('pLastLogin').textContent = currentProfile.last_login
+                ? Utils.formatRelativeTime(currentProfile.last_login)
+                : 'N/A';
+
+            document.getElementById('editName').value = currentProfile.full_name || '';
+            document.getElementById('editPhone').value = currentProfile.phone || '';
+            document.getElementById('editDept').value = currentProfile.department || '';
+            document.getElementById('editJob').value = currentProfile.job_title || '';
+        }
+
+        async function loadMyStats() {
+            const sb = getSupabase();
+            const { data: bookings } = await sb.from('bookings')
+                .select('status, hospitality_requested')
+                .eq('user_id', currentProfile.id);
+
+            const total = bookings?.length || 0;
+            const confirmed = bookings?.filter(b => b.status === 'confirmed').length || 0;
+            const cancelled = bookings?.filter(b => b.status === 'cancelled').length || 0;
+            const extended = bookings?.filter(b => b.status === 'extended').length || 0;
+            const withHospitality = bookings?.filter(b => b.hospitality_requested).length || 0;
+
+            document.getElementById('myStats').innerHTML = `
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:14px;">
+                    <div style="text-align:center;padding:16px;background:var(--gray-50);border-radius:var(--radius-md);">
+                        <div style="font-size:1.5rem;font-weight:800;color:var(--primary);">${total}</div>
+                        <div style="font-size:.78rem;color:var(--text-muted);">Total Bookings</div>
+                    </div>
+                    <div style="text-align:center;padding:16px;background:var(--success-light);border-radius:var(--radius-md);">
+                        <div style="font-size:1.5rem;font-weight:800;color:var(--success);">${confirmed}</div>
+                        <div style="font-size:.78rem;color:var(--text-muted);">Confirmed</div>
+                    </div>
+                    <div style="text-align:center;padding:16px;background:var(--info-light);border-radius:var(--radius-md);">
+                        <div style="font-size:1.5rem;font-weight:800;color:var(--info);">${extended}</div>
+                        <div style="font-size:.78rem;color:var(--text-muted);">Extended</div>
+                    </div>
+                    <div style="text-align:center;padding:16px;background:var(--danger-light);border-radius:var(--radius-md);">
+                        <div style="font-size:1.5rem;font-weight:800;color:var(--danger);">${cancelled}</div>
+                        <div style="font-size:.78rem;color:var(--text-muted);">Cancelled</div>
+                    </div>
+                </div>`;
+        }
+    </script>
+</body>
+</html>

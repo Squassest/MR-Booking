@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pending Approvals | College of Nursing Room Booking</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="icon" href="https://www.squ.edu.om/Portals/24/SRC/nur_logo.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        (function(){
+            var v = new Date().getTime();
+            ['css/styles.css'].forEach(function(f){
+                var link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.href = f + '?v=' + v;
+                document.head.appendChild(link);
+            });
+        })();
+    </script>
+    <style>
+        .approval-card {
+            background:#fff; border:1px solid var(--border-light); border-radius:14px;
+            padding:0; margin-bottom:14px; overflow:hidden; transition:all .2s;
+        }
+        .approval-card:hover { box-shadow:var(--shadow-md); transform:translateY(-1px); }
+        .approval-accent { height:4px; background:linear-gradient(90deg,#D97706,#F59E0B); }
+        .approval-body { padding:18px; }
+        .approval-head { display:flex; gap:14px; align-items:flex-start; margin-bottom:14px; }
+        .approval-img {
+            width:88px; height:88px; border-radius:10px; object-fit:cover; flex-shrink:0; background:var(--gray-200);
+        }
+        .approval-fallback {
+            width:88px; height:88px; border-radius:10px; display:flex; align-items:center; justify-content:center;
+            color:#fff; font-size:1.8rem; flex-shrink:0;
+        }
+        .approval-info { flex:1; min-width:0; }
+        .approval-title { font-size:1.05rem; font-weight:700; color:var(--gray-800); margin:0 0 4px; }
+        .approval-meta { display:flex; gap:14px; flex-wrap:wrap; font-size:.78rem; color:var(--text-secondary); margin-bottom:6px; }
+        .approval-grid {
+            display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; margin:14px 0;
+            padding:12px; background:var(--gray-50); border-radius:10px;
+        }
+        .ap-cell { font-size:.78rem; }
+        .ap-cell-label { font-size:.66rem; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:.4px; margin-bottom:2px; }
+        .ap-cell-value { color:var(--gray-800); font-weight:600; }
+        .approval-actions { display:flex; gap:8px; flex-wrap:wrap; }
+        .empty-zen {
+            text-align:center; padding:60px 24px; color:var(--text-muted);
+        }
+        .empty-zen .em-icon { font-size:3.6rem; margin-bottom:12px; }
+        .empty-zen h3 { color:var(--gray-700); margin-bottom:6px; }
+        .stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-bottom:18px; }
+        .stat-card-mini {
+            background:#fff; border:1px solid var(--border-light); border-radius:12px;
+            padding:14px 16px; display:flex; align-items:center; gap:14px;
+        }
+        .stat-icon-box { width:44px; height:44px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:1.4rem; }
+    </style>
+</head>
+<body>
+    <div class="app-layout" id="appLayout">
+        <div id="sidebarContainer"></div>
+        <main class="main-content">
+            <div id="headerContainer"></div>
+            <div class="content-area">
+                <div class="stats-grid">
+                    <div class="stat-card-mini">
+                        <div class="stat-icon-box" style="background:#FEF3C7;color:#D97706;">⏳</div>
+                        <div>
+                            <div style="font-size:.72rem;color:var(--text-muted);">Pending</div>
+                            <div style="font-size:1.3rem;font-weight:800;color:var(--gray-800);" id="cntPending">0</div>
+                        </div>
+                    </div>
+                    <div class="stat-card-mini">
+                        <div class="stat-icon-box" style="background:#FEE2E2;color:#DC2626;">📅</div>
+                        <div>
+                            <div style="font-size:.72rem;color:var(--text-muted);">Today's Pending</div>
+                            <div style="font-size:1.3rem;font-weight:800;color:var(--gray-800);" id="cntToday">0</div>
+                        </div>
+                    </div>
+                    <div class="stat-card-mini">
+                        <div class="stat-icon-box" style="background:#DBEAFE;color:#2563EB;">📊</div>
+                        <div>
+                            <div style="font-size:.72rem;color:var(--text-muted);">This Week's Pending</div>
+                            <div style="font-size:1.3rem;font-weight:800;color:var(--gray-800);" id="cntWeek">0</div>
+                        </div>
+                    </div>
+                    <div class="stat-card-mini">
+                        <div class="stat-icon-box" style="background:#D1FAE5;color:#059669;">☕</div>
+                        <div>
+                            <div style="font-size:.72rem;color:var(--text-muted);">With Hospitality</div>
+                            <div style="font-size:1.3rem;font-weight:800;color:var(--gray-800);" id="cntHosp">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title"><span class="card-icon">⏳</span> Pending Booking Approvals</h3>
+                        <button class="btn btn-sm btn-secondary" onclick="loadPending()">🔄 Refresh</button>
+                    </div>
+                    <div class="card-body" id="approvalsContainer">
+                        <div class="skeleton skeleton-card"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        var currentProfile = null;
+        var allPending = [];
+
+        document.addEventListener('DOMContentLoaded', async function(){
+            var r = await initProtectedPage('pending-approvals', 'Pending Approvals', 'Review and approve bookings that need authorization');
+            if (!r) return;
+            currentProfile = r.profile;
+            if (!hasPermission(currentProfile,'approve_booking') && !hasPermission(currentProfile,'reject_booking')) {
+                Toast.error('Access Denied', 'You do not have permission to approve or reject bookings.');
+                setTimeout(function(){ window.location.href='dashboard.html'; }, 1500);
+                return;
+            }
+            await loadPending();
+            RealtimeManager.subscribeToBookings(function(){ loadPending(); });
+        });
+
+        async function loadPending() {
+            var c = document.getElementById('approvalsContainer');
+            c.innerHTML = '<div class="skeleton skeleton-card"></div>';
+
+            var sb = getSupabase();
+            var res = await sb.rpc('get_pending_approvals');
+            if (res.error) {
+                c.innerHTML = '<div class="empty-zen"><div class="em-icon">⚠️</div><h3>Error loading</h3><p>'+Utils.escapeHtml(res.error.message)+'</p></div>';
+                return;
+            }
+
+            allPending = res.data || [];
+            renderStats();
+            renderList();
+        }
+
+        function renderStats() {
+            var today = Utils.getTodayDate();
+            var weekFrom = new Date();
+            var weekTo = new Date(); weekTo.setDate(weekTo.getDate()+7);
+            var weekFromStr = weekFrom.toISOString().split('T')[0];
+            var weekToStr = weekTo.toISOString().split('T')[0];
+
+            document.getElementById('cntPending').textContent = allPending.length;
+            document.getElementById('cntToday').textContent = allPending.filter(function(b){ return b.booking_date === today; }).length;
+            document.getElementById('cntWeek').textContent = allPending.filter(function(b){
+                return b.booking_date >= weekFromStr && b.booking_date <= weekToStr;
+            }).length;
+            document.getElementById('cntHosp').textContent = allPending.filter(function(b){ return b.hospitality_requested; }).length;
+        }
+
+        function renderList() {
+            var c = document.getElementById('approvalsContainer');
+            if (!allPending.length) {
+                c.innerHTML = '<div class="empty-zen">'+
+                    '<div class="em-icon">✨</div>'+
+                    '<h3>All caught up!</h3>'+
+                    '<p>No pending booking approvals at the moment.</p>'+
+                '</div>';
+                return;
+            }
+            c.innerHTML = allPending.map(function(b){
+                var color = b.room_color || '#6366F1';
+                var img = b.room_image_url
+                    ? '<img class="approval-img" src="'+Utils.escapeHtml(b.room_image_url)+'" alt="" onerror="this.outerHTML=\'<div class=&quot;approval-fallback&quot; style=&quot;background:'+color+';&quot;>🏢</div>\'">'
+                    : '<div class="approval-fallback" style="background:'+color+';">🏢</div>';
+
+                return '<div class="approval-card stagger-item">'+
+                    '<div class="approval-accent"></div>'+
+                    '<div class="approval-body">'+
+                        '<div class="approval-head">'+img+
+                            '<div class="approval-info">'+
+                                '<h4 class="approval-title">'+Utils.escapeHtml(b.title)+
+                                    (b.hospitality_requested ? ' <span class="badge badge-warning" style="font-size:.66rem;">☕ Hospitality</span>' : '')+
+                                '</h4>'+
+                                '<div class="approval-meta">'+
+                                    '<span>🏢 '+Utils.escapeHtml(b.room_name||'')+'</span>'+
+                                    '<span>📍 '+Utils.escapeHtml(b.room_location||'')+'</span>'+
+                                    '<span>📅 '+Utils.formatDateShort(b.booking_date)+'</span>'+
+                                    '<span>⏰ '+Utils.formatTime(b.start_time)+' — '+Utils.formatTime(b.end_time)+'</span>'+
+                                '</div>'+
+                                (b.description ? '<div style="font-size:.78rem;color:var(--text-secondary);margin-top:6px;">'+Utils.escapeHtml(b.description)+'</div>' : '')+
+                            '</div>'+
+                        '</div>'+
+
+                        '<div class="approval-grid">'+
+                            '<div class="ap-cell">'+
+                                '<div class="ap-cell-label">Requested by</div>'+
+                                '<div class="ap-cell-value">'+Utils.escapeHtml(b.booker_name||'Unknown')+'</div>'+
+                            '</div>'+
+                            '<div class="ap-cell">'+
+                                '<div class="ap-cell-label">Email</div>'+
+                                '<div class="ap-cell-value" style="font-weight:500;font-size:.74rem;">'+Utils.escapeHtml(b.booker_email||'—')+'</div>'+
+                            '</div>'+
+                            (b.booker_department ? '<div class="ap-cell">'+
+                                '<div class="ap-cell-label">Department</div>'+
+                                '<div class="ap-cell-value">'+Utils.escapeHtml(b.booker_department)+'</div>'+
+                            '</div>' : '')+
+                            '<div class="ap-cell">'+
+                                '<div class="ap-cell-label">Attendees</div>'+
+                                '<div class="ap-cell-value">'+(b.attendees_count||1)+'</div>'+
+                            '</div>'+
+                            '<div class="ap-cell">'+
+                                '<div class="ap-cell-label">Submitted</div>'+
+                                '<div class="ap-cell-value">'+Utils.formatRelativeTime(b.created_at)+'</div>'+
+                            '</div>'+
+                        '</div>'+
+
+                        (b.hospitality_requested && b.hospitality_details ?
+                            '<div style="padding:10px 12px;background:#FEF9C3;border-radius:8px;margin-bottom:12px;font-size:.78rem;border-left:3px solid #D97706;">'+
+                                '<strong>☕ Hospitality:</strong> '+Utils.escapeHtml(b.hospitality_details)+
+                            '</div>' : ''
+                        )+
+
+                        (b.notes ?
+                            '<div style="padding:10px 12px;background:var(--gray-50);border-radius:8px;margin-bottom:12px;font-size:.78rem;border-left:3px solid var(--gray-400);">'+
+                                '<strong>Notes:</strong> '+Utils.escapeHtml(b.notes)+
+                            '</div>' : ''
+                        )+
+
+                        '<div class="approval-actions">'+
+                            (hasPermission(currentProfile,'approve_booking') ? '<button class="btn btn-success btn-sm" onclick="approveBooking(\''+b.id+'\',\''+escapeForJs(b.title)+'\')">✓ Approve</button>' : '')+
+                            (hasPermission(currentProfile,'reject_booking')  ? '<button class="btn btn-danger btn-sm" onclick="rejectBooking(\''+b.id+'\',\''+escapeForJs(b.title)+'\')">✗ Reject</button>' : '')+
+                            '<button class="btn btn-secondary btn-sm" onclick="viewDetails(\''+b.id+'\')">🔍 Details</button>'+
+                        '</div>'+
+                    '</div>'+
+                '</div>';
+            }).join('');
+        }
+
+        function escapeForJs(s) {
+            return String(s||'').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        }
+
+        function approveBooking(id, title) {
+            Modal.confirmWithReason(
+                'Approve Booking',
+                'Approve booking "'+title+'"? The requester will be notified by email.',
+                APP_CONFIG.cancellationReasons.approval,
+                async function(notes) {
+                    Loading.show('Approving…');
+                    var sb = getSupabase();
+                    var res = await sb.rpc('approve_booking', { p_booking_id: id, p_notes: notes || '' });
+                    Loading.hide();
+                    if (res.error || !(res.data && res.data.success)) {
+                        Toast.error('Error', (res.data && res.data.message) || (res.error && res.error.message) || 'Failed');
+                        return;
+                    }
+                    Toast.success('Approved', res.data.message);
+
+                    // Send approval notification to booker
+                    var b = allPending.find(function(x){ return x.id === id; });
+                    if (b && b.booker_email) {
+                        try {
+                            EmailService._resetTracker();
+                            var approvalEmailData = {
+                                booking_id:    id,
+                                title:         b.title,
+                                description:   b.description || '',
+                                room_name:     b.room_name,
+                                roomName:      b.room_name,
+                                room_location: b.room_location || '',
+                                roomLocation:  b.room_location || '',
+                                booking_date:  b.booking_date,
+                                date:          b.booking_date,
+                                start_time:    b.start_time,
+                                end_time:      b.end_time,
+                                startTime:     b.start_time,
+                                endTime:       b.end_time,
+                                attendees_count: b.attendees_count || 1,
+                                booker_name:   b.booker_name,
+                                booker_email:  b.booker_email,
+                                organizer_name:  b.booker_name,
+                                organizer_email: b.booker_email,
+                                organizerName:   b.booker_name,
+                                organizerEmail:  b.booker_email
+                            };
+                            console.log('[Approval] Sending approved email to:', b.booker_email);
+                            var emailRes = await EmailService.sendBookingApprovalUpdate(
+                                approvalEmailData, 'approved', currentProfile.full_name, notes
+                            );
+                            console.log('[Approval] Email result:', emailRes);
+                        } catch(e) { console.error('[Email] Approval email failed:', e); }
+                    } else {
+                        console.warn('[Approval] No booker_email found for booking:', id);
+                    }
+
+                    await loadPending();
+                },
+                { confirmText: 'Approve', cancelText: 'Cancel', type: 'success' }
+            );
+        }
+
+        function rejectBooking(id, title) {
+            Modal.confirmWithReason(
+                'Reject Booking',
+                'Reject booking "'+title+'"? The requester will be notified with the reason.',
+                APP_CONFIG.cancellationReasons.rejection,
+                async function(reason) {
+                    Loading.show('Rejecting…');
+                    var sb = getSupabase();
+                    var res = await sb.rpc('reject_booking', { p_booking_id: id, p_reason: reason || '' });
+                    Loading.hide();
+                    if (res.error || !(res.data && res.data.success)) {
+                        Toast.error('Error', (res.data && res.data.message) || (res.error && res.error.message) || 'Failed');
+                        return;
+                    }
+                    Toast.success('Rejected', res.data.message);
+
+                    var b = allPending.find(function(x){ return x.id === id; });
+                    if (b && b.booker_email) {
+                        try {
+                            EmailService._resetTracker();
+                            var rejectionEmailData = {
+                                booking_id:    id,
+                                title:         b.title,
+                                description:   b.description || '',
+                                room_name:     b.room_name,
+                                roomName:      b.room_name,
+                                room_location: b.room_location || '',
+                                roomLocation:  b.room_location || '',
+                                booking_date:  b.booking_date,
+                                date:          b.booking_date,
+                                start_time:    b.start_time,
+                                end_time:      b.end_time,
+                                startTime:     b.start_time,
+                                endTime:       b.end_time,
+                                attendees_count: b.attendees_count || 1,
+                                booker_name:   b.booker_name,
+                                booker_email:  b.booker_email,
+                                organizer_name:  b.booker_name,
+                                organizer_email: b.booker_email,
+                                organizerName:   b.booker_name,
+                                organizerEmail:  b.booker_email
+                            };
+                            console.log('[Rejection] Sending rejected email to:', b.booker_email);
+                            var emailRes = await EmailService.sendBookingApprovalUpdate(
+                                rejectionEmailData, 'rejected', currentProfile.full_name, reason
+                            );
+                            console.log('[Rejection] Email result:', emailRes);
+                        } catch(e) { console.error('[Email] Rejection email failed:', e); }
+                    } else {
+                        console.warn('[Rejection] No booker_email found for booking:', id);
+                    }
+
+                    await loadPending();
+                },
+                { confirmText: 'Reject', cancelText: 'Cancel', type: 'danger' }
+            );
+        }
+
+        function viewDetails(id) {
+            var b = allPending.find(function(x){ return x.id === id; });
+            if (!b) return;
+            var detail = '<div style="display:grid;gap:8px;font-size:.86rem;">'+
+                '<div><strong>Meeting:</strong> '+Utils.escapeHtml(b.title)+'</div>'+
+                (b.description ? '<div><strong>Description:</strong> '+Utils.escapeHtml(b.description)+'</div>' : '')+
+                '<div><strong>Room:</strong> '+Utils.escapeHtml(b.room_name||'')+'</div>'+
+                '<div><strong>Location:</strong> '+Utils.escapeHtml(b.room_location||'')+'</div>'+
+                '<div><strong>Date:</strong> '+Utils.formatDate(b.booking_date)+'</div>'+
+                '<div><strong>Time:</strong> '+Utils.formatTime(b.start_time)+' — '+Utils.formatTime(b.end_time)+'</div>'+
+                '<div><strong>Attendees:</strong> '+(b.attendees_count||1)+'</div>'+
+                '<div><strong>Requested by:</strong> '+Utils.escapeHtml(b.booker_name||'')+' ('+Utils.escapeHtml(b.booker_email||'')+')</div>'+
+                (b.booker_department ? '<div><strong>Department:</strong> '+Utils.escapeHtml(b.booker_department)+'</div>' : '')+
+                (b.notes ? '<div><strong>Notes:</strong> '+Utils.escapeHtml(b.notes)+'</div>' : '')+
+                (b.hospitality_requested ? '<div style="padding:10px;background:#FEF9C3;border-radius:6px;border-left:3px solid #D97706;"><strong>☕ Hospitality:</strong> '+Utils.escapeHtml(b.hospitality_details||'Requested')+'</div>' : '')+
+                '<div><strong>Submitted:</strong> '+Utils.formatRelativeTime(b.created_at)+'</div>'+
+            '</div>';
+            Modal.confirm('Booking Details', detail, function(){}, { confirmText: 'Close', cancelText: '' });
+        }
+    </script>
+</body>
+</html>
